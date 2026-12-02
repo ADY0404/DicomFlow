@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}HostelFlow | Hostel Rooms and Resident Portal{% endblock %}
+{% block body %}
+<div class="min-h-screen flex flex-col bg-slate-50">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+      <a href="{% url 'home' %}" class="flex items-center gap-2.5">
+        <span class="inline-flex h-9 w-9 items-center justify-center rounded-md bg-teal-700 text-white">
+          <i data-lucide="building-2" class="w-5 h-5"></i>
+        </span>
+        <span class="font-display text-lg font-bold tracking-tight text-slate-900">HostelFlow</span>
+      </a>
+      <nav class="flex items-center gap-3 sm:gap-5 text-sm font-semibold">
+        <a href="#hostels" class="hidden md:inline text-slate-600 hover:text-slate-900 transition-colors">Hostels</a>
+        <a href="{% url 'tenants:portal' %}" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 transition-colors">
+          <i data-lucide="wallet" class="w-4 h-4"></i>
+          <span>Tenant Portal</span>
+        </a>
+        <a href="{% url 'tenants:register' %}"
+           class="inline-flex items-center gap-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 text-xs sm:text-sm font-semibold transition-colors">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>Register</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Grounded Hero Section -->
+  <section class="bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-14 sm:py-20 grid lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-7">
+        <p class="text-xs font-bold uppercase tracking-widest text-teal-400">
+          Accommodation Across {{ hostel_cards|length }} Hostels
+        </p>
+        <h1 class="font-display text-3xl sm:text-5xl font-bold tracking-tight mt-3 leading-tight">
+          Room registration, rent tracking, and resident maintenance in one place.
+        </h1>
+        <p class="text-base text-slate-300 mt-4 max-w-xl leading-relaxed">
+          Check available rooms and per-person rates in Ghana Cedis (GH₵), register your room online, verify your rent balance and receipts, or log a repair request with hostel management.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="{% url 'tenants:register' %}"
+             class="inline-flex items-center gap-2 rounded-md bg-teal-600 hover:bg-teal-500 text-white font-semibold px-5 py-3 text-sm transition-colors">
+            <span>Register for a Room</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <a href="{% url 'tenants:portal' %}"
+             class="inline-flex items-center gap-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-semibold px-5 py-3 text-sm transition-colors">
+            <i data-lucide="wallet" class="w-4 h-4 text-teal-400"></i>
+            <span>Check Balance and Receipts</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Key Facts Box -->
+      <div class="lg:col-span-5">
+        <div class="rounded-lg bg-slate-800/80 border border-slate-700 p-6 space-y-4">
+          <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Resident Services</p>
+          <div class="space-y-4 text-sm">
+            <div class="flex items-start gap-3">
+              <i data-lucide="shield-check" class="w-5 h-5 text-teal-400 shrink-0 mt-0.5"></i>
+              <div>
+                <h2 class="font-display font-semibold text-white">Standardized Room Rates</h2>
+                <p class="text-xs text-slate-300 mt-0.5">Rent per person is set per room and applied automatically when you register.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3">
+              <i data-lucide="receipt" class="w-5 h-5 text-teal-400 shrink-0 mt-0.5"></i>
+              <div>
+                <h2 class="font-display font-semibold text-white">Numbered Payment Receipts</h2>
+                <p class="text-xs text-slate-300 mt-0.5">Payments made via MoMo, Cash, or Bank Transfer are logged with a receipt number and updated balance.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3">
+              <i data-lucide="wrench" class="w-5 h-5 text-teal-400 shrink-0 mt-0.5"></i>
+              <div>
+                <h2 class="font-display font-semibold text-white">Direct Repair Tickets</h2>
+                <p class="text-xs text-slate-300 mt-0.5">Report plumbing, electrical, or room issues in the Tenant Portal and view management updates.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Hostels & Availability -->
+  <section id="hostels" class="max-w-6xl w-full mx-auto px-4 py-14 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-teal-700">Properties</p>
+        <h2 class="font-display text-2xl font-bold text-slate-900 mt-1">Hostels and Current Room Availability</h2>
+      </div>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-5">
+      {% for item in hostel_cards %}
+        <article class="bg-white border border-slate-200 hover:border-slate-300 rounded-lg p-6 flex flex-col justify-between gap-6 transition-colors">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <span class="inline-flex h-10 w-10 items-center justify-center rounded-md bg-slate-100 text-teal-700">
+                  <i data-lucide="building" class="w-5 h-5"></i>
+                </span>
+                <div>
+                  <h3 class="font-display text-lg font-bold text-slate-900">{{ item.hostel.name }}</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    {% if item.hostel.has_multiple_floors %}Ground and First Floor{% else %}Single Level{% endif %}
+                  </p>
+                </div>
+              </div>
+              {% if item.available_spaces > 0 %}
+                <span class="px-2 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  {{ item.available_spaces }} open
+                </span>
+              {% else %}
+                <span class="px-2 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">Full</span>
+              {% endif %}
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-slate-100 space-y-2.5 text-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 flex items-center gap-1.5"><i data-lucide="door-open" class="w-4 h-4 text-slate-400"></i>Rooms</span>
+                <span class="font-semibold text-slate-900">{{ item.room_count }} room{{ item.room_count|pluralize }}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500 flex items-center gap-1.5"><i data-lucide="shield" class="w-4 h-4 text-slate-400"></i>Caution Fee</span>
+                <span class="font-medium text-slate-700">{% if item.hostel.enable_deposits %}Refundable deposit{% else %}Not required{% endif %}</span>
+              </div>
+            </div>
+          </div>
+
+          <a href="{% url 'tenants:register' %}"
+             class="inline-flex items-center justify-center gap-2 rounded-md bg-slate-900 hover:bg-teal-700 text-white font-semibold py-2.5 text-sm transition-colors">
+            <span>Complete Registration</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+        </article>
+      {% empty %}
+        <p class="text-sm text-slate-500">No hostels listed yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Registration Steps -->
+  <section class="bg-white border-t border-slate-200 py-14">
+    <div class="max-w-6xl mx-auto px-4">
+      <div class="mb-6">
+        <p class="text-xs font-bold uppercase tracking-widest text-teal-700">Process</p>
+        <h2 class="font-display text-2xl font-bold text-slate-900 mt-1">How Tenancy Registration Works</h2>
+      </div>
+      <div class="grid md:grid-cols-3 gap-5 text-sm">
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5 space-y-2.5">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-md bg-teal-700 text-white">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          </span>
+          <h3 class="font-display font-bold text-base text-slate-900">1. Submit Registration</h3>
+          <p class="text-slate-600 leading-relaxed">Select your hostel, floor (where applicable), and room. Enter your contact details, guardian contact, and ID.</p>
+        </div>
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5 space-y-2.5">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-md bg-slate-800 text-white">
+            <i data-lucide="credit-card" class="w-4 h-4"></i>
+          </span>
+          <h3 class="font-display font-bold text-base text-slate-900">2. Pay Rent and Receive Receipt</h3>
+          <p class="text-slate-600 leading-relaxed">Pay by MoMo, Cash, or Bank Transfer. Management records the payment and sends a receipt with your remaining balance.</p>
+        </div>
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-5 space-y-2.5">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-md bg-slate-800 text-white">
+            <i data-lucide="wrench" class="w-4 h-4"></i>
+          </span>
+          <h3 class="font-display font-bold text-base text-slate-900">3. Use the Tenant Portal</h3>
+          <p class="text-slate-600 leading-relaxed">Sign in with your emailed portal credentials to check your balance, make payments, download receipts, or submit repair requests.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer with Privacy & Terms -->
+  <footer class="mt-auto bg-slate-900 text-slate-400 py-8 border-t border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+      <div class="flex items-center gap-2 text-white font-display font-bold text-sm">
+        <i data-lucide="building-2" class="w-4 h-4 text-teal-400"></i>
+        <span>HostelFlow</span>
+      </div>
+      <div class="flex flex-wrap gap-5 font-medium">
+        <a href="{% url 'privacy' %}" class="hover:text-white transition-colors">Privacy Policy</a>
+        <a href="{% url 'terms' %}" class="hover:text-white transition-colors">Terms and Conditions</a>
+      </div>
+    </div>
+  </footer>
+</div>
+{% endblock %}

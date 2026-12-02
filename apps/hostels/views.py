@@ -1,0 +1,452 @@
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.accounts.models import CAPABILITIES, ROLE_DEFAULTS, RolePermissionConfig
+from apps.accounts.rbac import capability_required
+from apps.hostels.models import Announcement, Hostel, Room
+from apps.tenants.models import Tenancy
+
+User = get_user_model()
+
+
+@login_required
+def room_occupancy_view(request):
+    hostel_id = request.GET.get("hostel", "")
+    hostels = Hostel.objects.filter(is_active=True)
+
+    rooms_qs = (
+        Room.objects.filter(is_active=True)
+        .select_related("hostel")
+        .with_occupancy()
+        .order_by("hostel__name", "floor", "room_number")
+    )
+    if hostel_id:
+        rooms_qs = rooms_qs.filter(hostel_id=hostel_id)
+
+    grouped = defaultdict(lambda: defaultdict(list))
+    for room in rooms_qs:
+        floor_label = room.get_floor_display() if room.floor else "Single Level"
+        grouped[room.hostel][floor_label].append(room)
+
+    hostel_groups = [
+        {"hostel": h, "floors": list(floor_map.items())}
+        for h, floor_map in grouped.items()
+    ]
+
+    return render(
+        request,
+        "hostels/rooms.html",
+        {
+            "hostels": hostels,
+            "selected_hostel_id": hostel_id,
+            "hostel_groups": hostel_groups,
+        },
+    )
+
+
+@capability_required("can_manage_system")
+def owner_settings_view(request):
+    hostels = Hostel.objects.all().order_by("name")
+    rooms = Room.objects.select_related("hostel").order_by("hostel__name", "floor", "room_number")
+    staff_users = list(User.objects.exclude(role=User.Role.TENANT).order_by("role", "full_name"))
+    for u in staff_users:
+        u.eff_perms = u.effective_permissions()
+
+    managed_roles = [
+        (User.Role.FINANCE_OFFICER, "Finance Officer"),
+        (User.Role.SECRETARY, "Secretary"),
+        (User.Role.SUPERVISOR, "Supervisor"),
+    ]
+    group_configs = {cfg.role: cfg.permissions for cfg in RolePermissionConfig.objects.all()}
+    group_rbac_rows = []
+    for role_code, role_label in managed_roles:
+        effective = dict(ROLE_DEFAULTS[role_code])
+        effective.update(group_configs.get(role_code, {}))
+        group_rbac_rows.append({"code": role_code, "label": role_label, "perms": effective})
+
+    return render(
+        request,
+        "hostels/settings.html",
+        {
+            "hostels": hostels,
+            "rooms": rooms,
+            "staff_users": staff_users,
+            "primary_roles": User.PRIMARY_ROLES,
+            "capabilities": CAPABILITIES,
+            "group_rbac_rows": group_rbac_rows,
+            "floors": Room.Floor.choices,
+        },
+    )
+
+
+@login_required
+@require_POST
+def save_hostel_view(request):
+    if not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners can manage hostels.")
+
+    hostel_id = request.POST.get("hostel_id", "").strip()
+    name = request.POST.get("name", "").strip()
+    has_multiple_floors = request.POST.get("has_multiple_floors") == "on"
+    enable_deposits = request.POST.get("enable_deposits") == "on"
+    try:
+        default_deposit = max(Decimal("0.00"), Decimal(request.POST.get("default_deposit", "0") or "0"))
+    except Exception:
+        default_deposit = Decimal("0.00")
+
+    if not name:
+        messages.error(request, "Hostel name is required.")
+        return redirect("hostels:settings")
+
+    if hostel_id:
+        hostel = get_object_or_404(Hostel, pk=hostel_id)
+        hostel.name = name
+        hostel.has_multiple_floors = has_multiple_floors
+        hostel.enable_deposits = enable_deposits
+        hostel.default_deposit = default_deposit
+        hostel.save()
+        messages.success(request, f"Updated {hostel.name}.")
+    else:
+        if Hostel.objects.filter(name__iexact=name).exists():
+            messages.error(request, f"A hostel named '{name}' already exists.")
+            return redirect("hostels:settings")
+        Hostel.objects.create(
+            name=name,
+            has_multiple_floors=has_multiple_floors,
+            enable_deposits=enable_deposits,
+            default_deposit=default_deposit,
+        )
+        messages.success(request, f"Created hostel '{name}'.")
+
+    return redirect("hostels:settings")
+
+
+@login_required
+@require_POST
+def create_room_view(request):
+    if not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners can manage rooms.")
+
+    hostel = get_object_or_404(Hostel, pk=request.POST.get("hostel"))
+    room_number = request.POST.get("room_number", "").strip()
+    floor = (request.POST.get("floor") or "").strip() or None
+    if not hostel.has_multiple_floors:
+        floor = None
+
+    try:
+        capacity = int(request.POST.get("capacity", "1"))
+        rent_per_person = Decimal(request.POST.get("rent_per_person", "0"))
+    except Exception:
+        messages.error(request, "Enter valid numbers for capacity and rent.")
+        return redirect("hostels:settings")
+
+    room = Room(
+        hostel=hostel,
+        floor=floor,
+        room_number=room_number,
+        capacity=capacity,
+        rent_per_person=rent_per_person,
+    )
+    try:
+        room.full_clean()
+        room.save()
+        messages.success(request, f"Added Room {room.room_number} to {hostel.name}.")
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    return redirect("hostels:settings")
+
+
+@login_required
+@require_POST
+def bulk_create_rooms_view(request):
+    if not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners can manage rooms.")
+
+    hostel = get_object_or_404(Hostel, pk=request.POST.get("hostel"))
+    floor = (request.POST.get("floor") or "").strip() or None
+    if hostel.has_multiple_floors and not floor:
+        messages.error(request, f"{hostel.name} has multiple floors. Please select Ground or First Floor.")
+        return redirect("hostels:settings")
+    if not hostel.has_multiple_floors:
+        floor = None
+
+    try:
+        capacity = int(request.POST.get("capacity", "2"))
+        rent_per_person = Decimal(request.POST.get("rent_per_person", "0"))
+    except Exception:
+        messages.error(request, "Enter valid numbers for capacity and rent per person.")
+        return redirect("hostels:settings")
+
+    if capacity < 1 or rent_per_person < 0:
+        messages.error(request, "Capacity must be at least 1 and rent cannot be negative.")
+        return redirect("hostels:settings")
+
+    custom_list = request.POST.get("room_numbers_csv", "").strip()
+    room_numbers = []
+    if custom_list:
+        room_numbers = [n.strip() for n in custom_list.split(",") if n.strip()]
+    else:
+        prefix = request.POST.get("prefix", "").strip()
+        try:
+            start_num = int(request.POST.get("start_number", "1"))
+            end_num = int(request.POST.get("end_number", "1"))
+        except ValueError:
+            messages.error(request, "Enter valid Start and End numbers (or a comma-separated list).")
+            return redirect("hostels:settings")
+
+        if end_num < start_num or (end_num - start_num) > 200:
+            messages.error(request, "Range must be valid and at most 200 rooms per batch.")
+            return redirect("hostels:settings")
+
+        room_numbers = [f"{prefix}{n}" for n in range(start_num, end_num + 1)]
+
+    existing = set(
+        Room.objects.filter(hostel=hostel, room_number__in=room_numbers).values_list("room_number", flat=True)
+    )
+    to_create = [
+        Room(
+            hostel=hostel,
+            floor=floor,
+            room_number=rn,
+            capacity=capacity,
+            rent_per_person=rent_per_person,
+        )
+        for rn in dict.fromkeys(room_numbers)
+        if rn not in existing
+    ]
+
+    if to_create:
+        Room.objects.bulk_create(to_create)
+
+    skipped = len(set(room_numbers)) - len(to_create)
+    msg = f"Created {len(to_create)} room(s) in {hostel.name}."
+    if skipped:
+        msg += f" Skipped {skipped} existing room(s)."
+    messages.success(request, msg)
+    return redirect("hostels:settings")
+
+
+@capability_required("can_manage_system")
+@require_POST
+def create_staff_view(request):
+    full_name = request.POST.get("full_name", "").strip()
+    username = request.POST.get("username", "").strip().lower()
+    email = request.POST.get("email", "").strip().lower()
+    password = request.POST.get("password", "")
+    role = request.POST.get("role", User.Role.SUPERVISOR)
+
+    if not full_name or not email or len(password) < 8:
+        messages.error(request, "Full name, valid email, and a password (min 8 characters) are required.")
+        return redirect("hostels:settings")
+
+    if User.objects.filter(email=email).exists():
+        messages.error(request, f"An account with email '{email}' already exists.")
+        return redirect("hostels:settings")
+
+    if username and User.objects.filter(username__iexact=username).exists():
+        messages.error(request, f"Username '{username}' is already taken.")
+        return redirect("hostels:settings")
+
+    valid_roles = {code for code, _ in User.PRIMARY_ROLES}
+    if role not in valid_roles:
+        role = User.Role.SUPERVISOR
+
+    created = User.objects.create_user(
+        email=email,
+        username=username or None,
+        password=password,
+        full_name=full_name,
+        role=role,
+        is_staff=(role == User.Role.ADMIN),
+    )
+    messages.success(
+        request,
+        f"Created {role.replace('_', ' ').title()} account for {full_name} (username: @{created.username}).",
+    )
+    return redirect("hostels:settings")
+
+
+@capability_required("can_manage_system")
+@require_POST
+def reset_staff_password_view(request, pk):
+    staff = get_object_or_404(User, pk=pk)
+    if staff.pk == request.user.pk:
+        messages.error(request, "You cannot reset your own password from staff management.")
+        return redirect("hostels:settings")
+    new_password = request.POST.get("new_password", "")
+    if len(new_password) < 8:
+        messages.error(request, "New password must be at least 8 characters.")
+        return redirect("hostels:settings")
+    staff.set_password(new_password)
+    staff.save(update_fields=["password"])
+    messages.success(request, f"Password reset successfully for {staff.full_name}.")
+    return redirect("hostels:settings")
+
+
+@capability_required("can_manage_system")
+@require_POST
+def save_group_rbac_view(request):
+    role = request.POST.get("role", "").strip()
+    if role not in (User.Role.FINANCE_OFFICER, User.Role.SECRETARY, User.Role.SUPERVISOR):
+        messages.error(request, "Invalid role group.")
+        return redirect("hostels:settings")
+
+    perms = {cap: (request.POST.get(cap) == "on") for cap, _ in CAPABILITIES}
+    RolePermissionConfig.objects.update_or_create(
+        role=role,
+        defaults={"permissions": perms},
+    )
+    messages.success(request, f"Updated group permissions for {role.replace('_', ' ').title()}.")
+    return redirect("hostels:settings")
+
+
+@capability_required("can_manage_system")
+@require_POST
+def save_user_rbac_view(request, pk):
+    staff = get_object_or_404(User, pk=pk)
+    new_role = request.POST.get("role", staff.role)
+    valid_roles = {code for code, _ in User.PRIMARY_ROLES}
+    if new_role in valid_roles and staff.pk != request.user.pk:
+        staff.role = new_role
+        staff.is_staff = new_role == User.Role.ADMIN
+
+    overrides = {}
+    for cap, _ in CAPABILITIES:
+        val = request.POST.get(f"perm_{cap}", "inherit")
+        if val == "allow":
+            overrides[cap] = True
+        elif val == "deny":
+            overrides[cap] = False
+
+    staff.custom_permissions = overrides
+    staff.save(update_fields=["role", "is_staff", "custom_permissions"])
+    messages.success(request, f"Updated role and permissions for {staff.full_name}.")
+    return redirect("hostels:settings")
+
+
+@capability_required("can_manage_system")
+@require_POST
+def toggle_staff_active_view(request, pk):
+    staff = get_object_or_404(User, pk=pk)
+    if staff.pk == request.user.pk:
+        messages.error(request, "You cannot deactivate your own account.")
+        return redirect("hostels:settings")
+
+    staff.is_active = not staff.is_active
+    staff.save(update_fields=["is_active"])
+    state = "activated" if staff.is_active else "deactivated"
+    messages.success(request, f"{staff.full_name} has been {state}.")
+    return redirect("hostels:settings")
+
+
+@login_required
+def qr_posters_view(request):
+    if request.user.role == User.Role.FINANCE_OFFICER:
+        return HttpResponseForbidden("QR Code Posters are not available for Finance Officers.")
+    register_url = request.build_absolute_uri(reverse("tenants:register"))
+    portal_url = request.build_absolute_uri(reverse("tenants:portal"))
+    return render(
+        request,
+        "hostels/posters.html",
+        {
+            "register_url": register_url,
+            "portal_url": portal_url,
+        },
+    )
+
+
+@login_required
+def announcements_view(request):
+    hostels = Hostel.objects.filter(is_active=True).order_by("name")
+
+    if request.method == "POST":
+        if not request.user.can_manage_comms:
+            return HttpResponseForbidden("You do not have permission to publish announcements.")
+
+        title = request.POST.get("title", "").strip()
+        body = request.POST.get("body", "").strip()
+        hostel_id = request.POST.get("hostel", "").strip()
+        event_at_raw = request.POST.get("event_at", "").strip()
+        email_tenants = request.POST.get("email_tenants") == "on"
+
+        if not title or not body:
+            messages.error(request, "Announcement title and message are required.")
+            return redirect("hostels:announcements")
+
+        event_at = None
+        if event_at_raw:
+            try:
+                naive_dt = datetime.fromisoformat(event_at_raw)
+                event_at = timezone.make_aware(naive_dt, timezone.get_current_timezone())
+            except ValueError:
+                messages.error(request, "Provide a valid event date and time.")
+                return redirect("hostels:announcements")
+
+        hostel = Hostel.objects.filter(pk=hostel_id).first() if hostel_id else None
+        ann = Announcement.objects.create(
+            hostel=hostel,
+            title=title,
+            body=body,
+            event_at=event_at,
+            created_by=request.user,
+        )
+
+        emailed_count = 0
+        if email_tenants:
+            tenancies = Tenancy.objects.active().exclude(email="")
+            if hostel:
+                tenancies = tenancies.filter(room__hostel=hostel)
+            emails = list(tenancies.values_list("email", flat=True).distinct())
+            if emails:
+                when_line = (
+                    f"When: {timezone.localtime(event_at).strftime('%d %b %Y, %I:%M %p')}\n\n"
+                    if event_at
+                    else ""
+                )
+                send_mail(
+                    subject=f"Hostel Notice: {ann.title}",
+                    message=f"{when_line}{ann.body}\n\n- Hostel Manager",
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=emails,
+                    fail_silently=True,
+                )
+                emailed_count = len(emails)
+
+        msg = f"Published notice '{ann.title}'."
+        if emailed_count:
+            msg += f" Emailed {emailed_count} resident(s)."
+        messages.success(request, msg)
+        return redirect("hostels:announcements")
+
+    announcements = Announcement.objects.select_related("hostel", "created_by").all()
+    return render(
+        request,
+        "hostels/announcements.html",
+        {
+            "announcements": announcements,
+            "hostels": hostels,
+        },
+    )
+
+
+@capability_required("can_manage_comms")
+@require_POST
+def toggle_announcement_view(request, pk):
+    ann = get_object_or_404(Announcement, pk=pk)
+    ann.is_active = not ann.is_active
+    ann.save(update_fields=["is_active"])
+    messages.success(request, f"Notice '{ann.title}' updated.")
+    return redirect("hostels:announcements")

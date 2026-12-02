@@ -1,0 +1,379 @@
+from decimal import Decimal
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.mail import send_mail
+from django.db import transaction
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.accounts.rbac import capability_required
+from apps.hostels.models import Hostel
+from apps.notifications.sms import send_sms
+from apps.payments.forms import RecordPaymentForm
+from apps.payments.models import DepositTransaction, Expense, Payment, PaymentMethod
+from apps.tenants.models import Tenancy
+
+
+def _email_rent_receipt(payment: Payment, remaining_balance: Decimal):
+    tenancy = payment.tenancy
+    if not tenancy.email:
+        return
+    send_mail(
+        subject=f"Payment Receipt {payment.receipt_number} — {tenancy.room.hostel.name}",
+        message=(
+            f"Hello {tenancy.full_name},\n\n"
+            f"Thank you for your payment.\n"
+            f"Receipt No: {payment.receipt_number}\n"
+            f"Hostel / Room: {tenancy.room.hostel.name} — Room {tenancy.room.room_number}\n"
+            f"Amount Paid: GH₵ {payment.amount:,.2f} ({payment.get_method_display()})\n"
+            f"Date: {payment.payment_date}\n"
+            f"Remaining Balance: GH₵ {max(Decimal('0.00'), remaining_balance):,.2f}\n\n"
+            f"Received by: {payment.received_by.full_name}"
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[tenancy.email],
+        fail_silently=True,
+    )
+
+
+@login_required
+def payment_list_view(request):
+    hostel_id = request.GET.get("hostel", "")
+    method = request.GET.get("method", "")
+
+    qs = Payment.objects.select_related(
+        "tenancy",
+        "tenancy__room",
+        "tenancy__room__hostel",
+        "received_by",
+    )
+    if hostel_id:
+        qs = qs.filter(tenancy__room__hostel_id=hostel_id)
+    if method:
+        qs = qs.filter(method=method)
+
+    return render(
+        request,
+        "payments/list.html",
+        {
+            "payments": qs[:200],
+            "hostels": Hostel.objects.filter(is_active=True),
+            "methods": PaymentMethod.choices,
+            "selected_hostel_id": hostel_id,
+            "selected_method": method,
+        },
+    )
+
+
+@capability_required("can_manage_finance")
+def record_payment_view(request):
+    preselected_id = request.GET.get("tenancy") or request.POST.get("tenancy")
+    active_tenancies = list(
+        Tenancy.objects.active()
+        .select_related("room", "room__hostel")
+        .with_financials()
+        .order_by("room__hostel__name", "room__room_number", "full_name")
+    )
+
+    if request.method == "POST":
+        form = RecordPaymentForm(request.POST)
+        if form.is_valid():
+            tenancy = form.cleaned_data["tenancy"]
+            category = form.cleaned_data["category"]
+            amount = form.cleaned_data["amount"]
+            method = form.cleaned_data["method"]
+            reference_no = form.cleaned_data.get("reference_no", "")
+            payment_date = form.cleaned_data["payment_date"]
+            notes = form.cleaned_data.get("notes", "")
+
+            if category == RecordPaymentForm.Category.DEPOSIT:
+                if not tenancy.room.hostel.enable_deposits:
+                    messages.error(request, "Deposits are disabled for this hostel.")
+                    return redirect("payments:create")
+                DepositTransaction.objects.create(
+                    tenancy=tenancy,
+                    tx_type=DepositTransaction.TxType.COLLECTED,
+                    amount=amount,
+                    method=method,
+                    tx_date=payment_date,
+                    recorded_by=request.user,
+                    notes=notes or reference_no,
+                )
+                messages.success(
+                    request,
+                    f"Deposit of GH₵ {amount:,.2f} recorded for {tenancy.full_name}.",
+                )
+                return redirect("tenants:detail", pk=tenancy.pk)
+
+            with transaction.atomic():
+                locked_tenancy = Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+                payment = Payment.objects.create(
+                    tenancy=locked_tenancy,
+                    amount=amount,
+                    method=method,
+                    reference_no=reference_no,
+                    payment_date=payment_date,
+                    received_by=request.user,
+                )
+                refreshed = Tenancy.objects.with_financials().get(pk=locked_tenancy.pk)
+                remaining_balance = refreshed.balance
+
+                def _send_receipts():
+                    _email_rent_receipt(payment, remaining_balance)
+                    send_sms(
+                        locked_tenancy.phone_e164,
+                        f"HostelFlow Receipt {payment.receipt_number}: Paid GH₵ {payment.amount:,.2f}. "
+                        f"Balance: GH₵ {max(Decimal('0.00'), remaining_balance):,.2f}.",
+                    )
+
+                transaction.on_commit(_send_receipts)
+
+            messages.success(request, f"Payment {payment.receipt_number} recorded.")
+            return redirect("payments:receipt", pk=payment.pk)
+    else:
+        initial = {"payment_date": timezone.localdate()}
+        if preselected_id:
+            initial["tenancy"] = preselected_id
+        form = RecordPaymentForm(initial=initial)
+
+    return render(
+        request,
+        "payments/create.html",
+        {
+            "form": form,
+            "active_tenancies": active_tenancies,
+            "preselected_id": str(preselected_id or ""),
+            "methods": PaymentMethod.choices,
+        },
+    )
+
+
+@login_required
+def payment_receipt_view(request, pk):
+    payment = get_object_or_404(
+        Payment.objects.select_related(
+            "tenancy",
+            "tenancy__room",
+            "tenancy__room__hostel",
+            "received_by",
+        ),
+        pk=pk,
+    )
+    is_tenant_view = getattr(request.user, "is_tenant", False)
+    if is_tenant_view:
+        owns = (
+            payment.tenancy.user_id == request.user.id
+            or (payment.tenancy.email and payment.tenancy.email.lower() == request.user.email.lower())
+        )
+        if not owns:
+            from django.http import HttpResponseForbidden
+            return HttpResponseForbidden("You can only view your own receipts.")
+
+    tenancy_fin = Tenancy.objects.with_financials().get(pk=payment.tenancy_id)
+    template_name = "payments/tenant_receipt.html" if is_tenant_view else "payments/receipt.html"
+    return render(
+        request,
+        template_name,
+        {
+            "payment": payment,
+            "tenancy_fin": tenancy_fin,
+        },
+    )
+
+
+@capability_required("can_manage_finance")
+@require_POST
+def void_payment_view(request, pk):
+    payment = get_object_or_404(Payment, pk=pk)
+    reason = request.POST.get("void_reason", "").strip()
+    if not reason:
+        messages.error(request, "Please provide a reason before voiding a payment.")
+        return redirect("payments:receipt", pk=pk)
+
+    payment.is_voided = True
+    payment.voided_by = request.user
+    payment.voided_at = timezone.now()
+    payment.void_reason = reason
+    payment.save(update_fields=["is_voided", "voided_by", "voided_at", "void_reason"])
+    messages.warning(request, f"Payment {payment.receipt_number} has been voided.")
+    return redirect("payments:receipt", pk=pk)
+
+
+@capability_required("can_manage_finance")
+def expense_list_view(request):
+    hostel_id = request.GET.get("hostel", "")
+    category = request.GET.get("category", "")
+
+    if request.method == "POST":
+        hostel = get_object_or_404(Hostel, pk=request.POST.get("hostel"))
+        cat = request.POST.get("category", Expense.Category.MAINTENANCE)
+        description = request.POST.get("description", "").strip()
+        exp_date = request.POST.get("expense_date") or timezone.localdate()
+        try:
+            amount = Decimal(request.POST.get("amount", "0"))
+        except Exception:
+            amount = Decimal("0")
+
+        if not description or amount <= 0:
+            messages.error(request, "Provide a description and an amount greater than 0.")
+        else:
+            Expense.objects.create(
+                hostel=hostel,
+                category=cat,
+                description=description,
+                amount=amount,
+                expense_date=exp_date,
+                recorded_by=request.user,
+            )
+            messages.success(request, f"Recorded expense of GH₵ {amount:,.2f} for {hostel.name}.")
+        return redirect("payments:expenses")
+
+    qs = Expense.objects.select_related("hostel", "recorded_by")
+    if hostel_id:
+        qs = qs.filter(hostel_id=hostel_id)
+    if category:
+        qs = qs.filter(category=category)
+
+    total_expenses = sum((e.amount for e in qs), Decimal("0.00"))
+    return render(
+        request,
+        "payments/expenses.html",
+        {
+            "expenses": qs[:200],
+            "total_expenses": total_expenses,
+            "hostels": Hostel.objects.filter(is_active=True),
+            "categories": Expense.Category.choices,
+            "selected_hostel_id": hostel_id,
+            "selected_category": category,
+            "today": timezone.localdate(),
+        },
+    )
+
+
+@capability_required("can_manage_finance")
+@require_POST
+def delete_expense_view(request, pk):
+    expense = get_object_or_404(Expense, pk=pk)
+    expense.delete()
+    messages.warning(request, "Expense deleted.")
+    return redirect("payments:expenses")
+
+
+@capability_required("can_manage_finance")
+def bulk_record_payments_view(request):
+    hostel_id = request.GET.get("hostel", "")
+    show_all = request.GET.get("show_all") == "1"
+
+    qs = (
+        Tenancy.objects.active()
+        .select_related("room", "room__hostel")
+        .with_financials()
+        .order_by("room__hostel__name", "room__room_number", "full_name")
+    )
+    if hostel_id:
+        qs = qs.filter(room__hostel_id=hostel_id)
+    if not show_all:
+        qs = qs.filter(balance__gt=0)
+
+    tenancies = list(qs)
+
+    if request.method == "POST":
+        pay_date_str = request.POST.get("payment_date") or str(timezone.localdate())
+        try:
+            from datetime import date
+            pay_date = date.fromisoformat(pay_date_str)
+        except ValueError:
+            pay_date = timezone.localdate()
+
+        recorded_rent = 0
+        recorded_deposits = 0
+        total_amount = Decimal("0.00")
+        notifications = []
+
+        with transaction.atomic():
+            for t in tenancies:
+                raw_amt = (request.POST.get(f"amount_{t.pk}") or "").strip()
+                if not raw_amt:
+                    continue
+                try:
+                    amount = Decimal(raw_amt)
+                except Exception:
+                    continue
+                if amount <= 0:
+                    continue
+
+                category = request.POST.get(f"category_{t.pk}", "RENT")
+                method = request.POST.get(f"method_{t.pk}", PaymentMethod.MOMO)
+                if method not in (PaymentMethod.MOMO, PaymentMethod.CASH, PaymentMethod.BANK):
+                    method = PaymentMethod.MOMO
+                ref = (request.POST.get(f"ref_{t.pk}") or "").strip()
+
+                if category == "DEPOSIT":
+                    if not t.room.hostel.enable_deposits:
+                        continue
+                    DepositTransaction.objects.create(
+                        tenancy=t,
+                        tx_type=DepositTransaction.TxType.COLLECTED,
+                        amount=amount,
+                        method=method,
+                        tx_date=pay_date,
+                        recorded_by=request.user,
+                        notes=ref or "Bulk deposit entry",
+                    )
+                    recorded_deposits += 1
+                    total_amount += amount
+                else:
+                    locked = Tenancy.objects.select_for_update().get(pk=t.pk)
+                    payment = Payment.objects.create(
+                        tenancy=locked,
+                        amount=amount,
+                        method=method,
+                        reference_no=ref,
+                        payment_date=pay_date,
+                        received_by=request.user,
+                    )
+                    refreshed = Tenancy.objects.with_financials().get(pk=locked.pk)
+                    notifications.append((payment, refreshed.balance))
+                    recorded_rent += 1
+                    total_amount += amount
+
+            def _notify_all():
+                for pay, bal in notifications:
+                    _email_rent_receipt(pay, bal)
+                    send_sms(
+                        pay.tenancy.phone_e164,
+                        f"HostelFlow Receipt {pay.receipt_number}: Paid GH₵ {pay.amount:,.2f}. "
+                        f"Balance: GH₵ {max(Decimal('0.00'), bal):,.2f}.",
+                    )
+
+            if notifications:
+                transaction.on_commit(_notify_all)
+
+        count = recorded_rent + recorded_deposits
+        if count == 0:
+            messages.warning(request, "No amounts entered. Enter at least one payment amount above GH₵ 0.00.")
+            return redirect(request.get_full_path())
+
+        messages.success(
+            request,
+            f"Recorded {count} payment(s) totaling GH₵ {total_amount:,.2f} "
+            f"({recorded_rent} rent, {recorded_deposits} deposit).",
+        )
+        return redirect("payments:list")
+
+    return render(
+        request,
+        "payments/bulk_create.html",
+        {
+            "tenancies": tenancies,
+            "hostels": Hostel.objects.filter(is_active=True).order_by("name"),
+            "methods": PaymentMethod.choices,
+            "selected_hostel_id": hostel_id,
+            "show_all": show_all,
+            "today": timezone.localdate(),
+        },
+    )

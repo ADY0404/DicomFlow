@@ -1,0 +1,183 @@
+import os
+import sys
+from pathlib import Path
+
+import dj_database_url
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+SECRET_KEY = os.getenv(
+    "SECRET_KEY",
+    "django-insecure-local-dev-key-change-in-production",
+)
+DEBUG = os.getenv("DEBUG", "True").lower() in ("1", "true", "yes")
+
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    if h.strip()
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "CSRF_TRUSTED_ORIGINS",
+        "http://localhost:8000,http://127.0.0.1:8000",
+    ).split(",")
+    if o.strip()
+]
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.humanize",
+    # Local apps
+    "apps.accounts",
+    "apps.hostels",
+    "apps.tenants",
+    "apps.payments",
+    "apps.notifications",
+    "apps.pwa",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "apps.accounts.context_processors.topbar_notifications",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+# Database configuration: Supabase PostgreSQL via DATABASE_URL, SQLite fallback for local dev/tests
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DIRECT_DATABASE_URL = os.getenv("DIRECT_DATABASE_URL", "").strip()
+IS_TEST_CMD = "test" in sys.argv
+IS_MIGRATION_CMD = any(cmd in sys.argv for cmd in ("migrate", "makemigrations", "dbshell"))
+
+ACTIVE_DB_URL = "" if IS_TEST_CMD else (
+    DIRECT_DATABASE_URL if (IS_MIGRATION_CMD and DIRECT_DATABASE_URL) else DATABASE_URL
+)
+
+if ACTIVE_DB_URL:
+    DATABASES = {
+        "default": dj_database_url.parse(
+            ACTIVE_DB_URL,
+            conn_max_age=0,  # Recommended for Supabase Supavisor Transaction Pooler (port 6543)
+            ssl_require=True,
+        )
+    }
+    # Mandatory when connecting through Supavisor / PgBouncer in transaction mode (port 6543)
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+    DATABASES["default"].setdefault("OPTIONS", {})
+    # Disable psycopg v3 prepared statements (breaks/hangs on Supavisor port 6543)
+    DATABASES["default"]["OPTIONS"]["prepare_threshold"] = None
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+
+AUTH_USER_MODEL = "accounts.User"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = os.getenv("TIME_ZONE", "Africa/Accra")
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+# Supabase Storage for Tenant Profile Pictures (falls back to local media/ if not set)
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "tenant-photos").strip()
+
+USE_SUPABASE_STORAGE = bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY and not IS_TEST_CMD)
+
+STORAGES = {
+    "default": {
+        "BACKEND": (
+            "apps.tenants.storage.SupabaseStorage"
+            if USE_SUPABASE_STORAGE
+            else "django.core.files.storage.FileSystemStorage"
+        ),
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LOGIN_URL = "/staff/"
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/staff/"
+
+# Email (Brevo via django-anymail when BREVO_API_KEY is set; console fallback in local dev)
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "HostelFlow <noreply@example.com>")
+if BREVO_API_KEY:
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "anymail.backends.brevo.EmailBackend")
+    ANYMAIL = {"BREVO_API_KEY": BREVO_API_KEY}
+else:
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+
+# Paystack Online Payments (MoMo / Card)
+PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "").strip()
+PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "").strip()
+
+# SMS Gateway (Arkesel / Hubtel Ghana)
+SMS_PROVIDER = os.getenv("SMS_PROVIDER", "").strip().lower()
+SMS_SENDER_ID = os.getenv("SMS_SENDER_ID", "HostelFlow").strip()
+ARKESEL_API_KEY = os.getenv("ARKESEL_API_KEY", "").strip()
+HUBTEL_CLIENT_ID = os.getenv("HUBTEL_CLIENT_ID", "").strip()
+HUBTEL_CLIENT_SECRET = os.getenv("HUBTEL_CLIENT_SECRET", "").strip()
+
+# Production security defaults
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

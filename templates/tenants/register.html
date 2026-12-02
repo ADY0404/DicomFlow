@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Tenant Registration | HostelFlow{% endblock %}
+{% block body %}
+<div class="min-h-screen flex flex-col bg-[#f6f8fa]">
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+      <a href="{% url 'home' %}" class="flex items-center gap-2 font-display font-bold text-slate-900">
+        <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white">
+          <i data-lucide="building-2" class="w-4 h-4"></i>
+        </span>
+        <span>HostelFlow</span>
+      </a>
+      <a href="{% url 'home' %}" class="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to website</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-2xl w-full mx-auto px-4 py-10 flex-1">
+    <div class="hf-card p-6 sm:p-8">
+      <div class="border-b border-slate-200 pb-5 mb-6">
+        <h1 class="font-display text-2xl font-bold text-slate-900">Tenant Registration</h1>
+        <p class="text-sm text-slate-500 mt-1">Complete your occupancy details below. Standard room rent is applied automatically.</p>
+      </div>
+
+      {% if form.non_field_errors %}
+        <div class="mb-5 rounded-md bg-red-50 border border-red-200 p-3.5 text-sm text-red-800">
+          {% for err in form.non_field_errors %}<p>{{ err }}</p>{% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" enctype="multipart/form-data" class="space-y-6">
+        {% csrf_token %}
+
+        <!-- 1. Accommodation -->
+        <div class="space-y-4">
+          <h2 class="text-xs font-bold uppercase tracking-widest text-teal-700">1. Accommodation</h2>
+          <div>
+            <label for="id_hostel" class="hf-label">Hostel *</label>
+            <select id="id_hostel" name="hostel" required
+                    hx-get="{% url 'tenants:register_hostel_fields' %}"
+                    hx-target="#hostel-dependent-fields"
+                    hx-trigger="change"
+                    class="hf-input">
+              <option value="">Select your hostel</option>
+              {% for h in hostels %}
+                <option value="{{ h.id }}" {% if selected_hostel and selected_hostel.id == h.id %}selected{% endif %}>
+                  {{ h.name }}
+                </option>
+              {% endfor %}
+            </select>
+            {% if form.hostel.errors %}<p class="text-xs text-red-600 mt-1">{{ form.hostel.errors.0 }}</p>{% endif %}
+          </div>
+          <div id="hostel-dependent-fields" class="space-y-4">
+            {% include "tenants/partials/register_hostel_fields.html" %}
+          </div>
+        </div>
+
+        <!-- 2. Personal Details -->
+        <div class="space-y-4 pt-5 border-t border-slate-100">
+          <h2 class="text-xs font-bold uppercase tracking-widest text-teal-700">2. Personal Details</h2>
+          <div>
+            <label class="hf-label">Full Name *</label>
+            <input type="text" name="full_name" value="{{ form.full_name.value|default:'' }}" required placeholder="e.g., Kwame Mensah" class="hf-input">
+            {% if form.full_name.errors %}<p class="text-xs text-red-600 mt-1">{{ form.full_name.errors.0 }}</p>{% endif %}
+          </div>
+          <div>
+            <label class="hf-label">Profile Picture (Optional)</label>
+            <input type="file" name="profile_picture" accept="image/*"
+                   class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100">
+            {% if form.profile_picture.errors %}<p class="text-xs text-red-600 mt-1">{{ form.profile_picture.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="hf-label">Phone Number (Ghana) *</label>
+              <input type="tel" name="phone" value="{{ form.phone.value|default:'' }}" required placeholder="024 123 4567" class="hf-input">
+              {% if form.phone.errors %}<p class="text-xs text-red-600 mt-1">{{ form.phone.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+              <label class="hf-label">Email Address *</label>
+              <input type="email" name="email" value="{{ form.email.value|default:'' }}" required placeholder="For Tenant Portal login and receipts" class="hf-input">
+              {% if form.email.errors %}<p class="text-xs text-red-600 mt-1">{{ form.email.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Emergency & ID -->
+        <div class="space-y-4 pt-5 border-t border-slate-100">
+          <h2 class="text-xs font-bold uppercase tracking-widest text-teal-700">3. Emergency and Identification</h2>
+          <div>
+            <label class="hf-label">Guardian / Emergency Contact *</label>
+            <input type="text" name="guardian_contact" value="{{ form.guardian_contact.value|default:'' }}" required placeholder="Name and phone number" class="hf-input">
+            {% if form.guardian_contact.errors %}<p class="text-xs text-red-600 mt-1">{{ form.guardian_contact.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="hf-label">ID Type *</label>
+              <select name="id_type" required class="hf-input">
+                {% for val, label in id_types %}
+                  <option value="{{ val }}" {% if form.id_type.value == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="hf-label">ID Number *</label>
+              <input type="text" name="id_number" value="{{ form.id_number.value|default:'' }}" required placeholder="GHA-123456789-0" class="hf-input">
+              {% if form.id_number.errors %}<p class="text-xs text-red-600 mt-1">{{ form.id_number.errors.0 }}</p>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="hf-btn-primary w-full h-11">
+          Complete Registration
+        </button>
+
+        <p class="text-xs text-slate-500 text-center">
+          By registering, you agree to our
+          <a href="{% url 'terms' %}" class="text-teal-700 hover:underline">Terms and Conditions</a>
+          and
+          <a href="{% url 'privacy' %}" class="text-teal-700 hover:underline">Privacy Policy</a>.
+        </p>
+      </form>
+    </div>
+  </main>
+</div>
+{% endblock %}

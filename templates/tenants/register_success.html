@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Registration Received | HostelFlow{% endblock %}
+{% block body %}
+<main class="min-h-screen flex items-center justify-center p-4">
+  <div class="max-w-md w-full bg-white border border-slate-200 rounded-lg p-6 text-center shadow-lg">
+    <span class="inline-flex h-14 w-14 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 mb-4">
+      <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+    </span>
+    <h1 class="font-display text-xl font-extrabold text-slate-900">Registration Received</h1>
+    <p class="text-sm text-slate-600 mt-1">
+      Welcome, <strong>{{ tenancy.full_name }}</strong>. Your tenancy has been recorded.
+    </p>
+
+    <div class="mt-5 rounded-lg bg-slate-50 border border-slate-200 p-4 text-left text-sm space-y-2">
+      <div class="flex justify-between">
+        <span class="text-slate-500">Hostel</span>
+        <span class="font-medium text-slate-900">{{ tenancy.room.hostel.name }}</span>
+      </div>
+      {% if tenancy.room.floor %}
+        <div class="flex justify-between">
+          <span class="text-slate-500">Floor</span>
+          <span class="font-medium text-slate-900">{{ tenancy.room.get_floor_display }}</span>
+        </div>
+      {% endif %}
+      <div class="flex justify-between">
+        <span class="text-slate-500">Room</span>
+        <span class="font-medium text-slate-900">Room {{ tenancy.room.room_number }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500">Rent Due</span>
+        <span class="font-bold text-teal-700 tabular-nums">GH₵ {{ tenancy.amount_due|floatformat:2|intcomma }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-500">Lease Duration</span>
+        <span class="font-medium text-slate-900">
+          {% if tenancy.start_date and tenancy.end_date %}
+            {{ tenancy.start_date|date:"d M Y" }} to {{ tenancy.end_date|date:"d M Y" }}
+          {% else %}
+            To be set by management
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
+    {% if tenancy.email %}
+      <p class="text-xs text-slate-600 mt-4 leading-relaxed">
+        Once management confirms your registration, your Tenant Portal login credentials will be emailed to <strong>{{ tenancy.email }}</strong>.
+      </p>
+    {% endif %}
+
+    <a href="{% url 'tenants:register' %}" class="inline-block mt-5 text-sm font-medium text-teal-700 hover:underline">
+      Register another tenant
+    </a>
+  </div>
+</main>
+{% endblock %}

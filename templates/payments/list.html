@@ -1,0 +1,89 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Payments Ledger | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Payments Ledger</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Chronological record of all rent payments across hostels</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'payments:bulk_create' %}" class="hf-btn-secondary">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        <span>Bulk Record</span>
+      </a>
+      <a href="{% url 'payments:create' %}" class="hf-btn-primary">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Record Payment</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="get" class="hf-card p-4 flex flex-wrap items-center gap-3">
+    <select name="hostel" onchange="this.form.submit()" class="hf-input sm:w-52">
+      <option value="">All Hostels</option>
+      {% for h in hostels %}
+        <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="method" onchange="this.form.submit()" class="hf-input sm:w-52">
+      <option value="">All Methods</option>
+      {% for val, label in methods %}
+        <option value="{{ val }}" {% if selected_method == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </form>
+
+  <!-- Structured Financial Ledger Table -->
+  <div class="hf-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead>
+          <tr>
+            <th class="hf-table-th">Receipt No.</th>
+            <th class="hf-table-th">Date</th>
+            <th class="hf-table-th">Tenant &amp; Room</th>
+            <th class="hf-table-th">Method</th>
+            <th class="hf-table-th">Received By</th>
+            <th class="hf-table-th text-right">Amount</th>
+            <th class="hf-table-th text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for p in payments %}
+            <tr class="hover:bg-slate-50/70 transition-colors {% if p.is_voided %}opacity-55{% endif %}">
+              <td class="py-3.5 px-4 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
+                {{ p.receipt_number }}
+                {% if p.is_voided %}
+                  <span class="ml-1 px-1.5 py-0.5 rounded-md bg-red-100 text-red-800 text-[10px] font-sans font-bold">VOID</span>
+                {% endif %}
+              </td>
+              <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">{{ p.payment_date|date:"d M Y" }}</td>
+              <td class="py-3.5 px-4">
+                <a href="{% url 'tenants:detail' p.tenancy.pk %}" class="font-semibold text-slate-900 hover:text-teal-700">
+                  {{ p.tenancy.full_name }}
+                </a>
+                <p class="text-xs text-slate-500">{{ p.tenancy.room.hostel.name }} · Rm {{ p.tenancy.room.room_number }}</p>
+              </td>
+              <td class="py-3.5 px-4 text-xs font-medium text-slate-700 whitespace-nowrap">{{ p.get_method_display }}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">{{ p.received_by.full_name }}</td>
+              <td class="py-3.5 px-4 text-right font-bold whitespace-nowrap {% if p.is_voided %}line-through text-slate-400{% else %}text-emerald-700{% endif %}">
+                GH₵ {{ p.amount|floatformat:2|intcomma }}
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <a href="{% url 'payments:receipt' p.pk %}" class="text-xs font-semibold text-teal-700 hover:underline">Receipt</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="py-10 text-center text-sm text-slate-500">No payments recorded yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

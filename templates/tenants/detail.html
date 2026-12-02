@@ -1,0 +1,538 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}{{ tenancy.full_name }} | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <a href="{% url 'tenants:list' %}" class="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>Back to Tenants</span>
+      </a>
+      <div class="mt-2 flex items-center gap-3.5">
+        {% if tenancy.profile_picture %}
+          <img src="{{ tenancy.profile_picture.url }}" alt="{{ tenancy.full_name }}"
+               class="h-14 w-14 rounded-md object-cover border border-slate-200 shrink-0">
+        {% else %}
+          <span class="inline-flex h-14 w-14 items-center justify-center rounded-md bg-slate-200 text-slate-700 font-display font-bold text-lg shrink-0">
+            {{ tenancy.initials }}
+          </span>
+        {% endif %}
+        <div>
+          <h1 class="font-display text-2xl font-bold text-slate-900">{{ tenancy.full_name }}</h1>
+          <p class="text-sm text-slate-500 mt-0.5">
+            {{ tenancy.room.hostel.name }}
+            {% if tenancy.room.floor %}· {{ tenancy.room.get_floor_display }}{% endif %}
+            · Room {{ tenancy.room.room_number }}
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% if tenancy.wa_url %}
+        <a href="{{ tenancy.wa_url }}" target="_blank" rel="noopener"
+           class="inline-flex items-center gap-1.5 h-10 px-4 rounded-md bg-[#25D366] hover:bg-[#1fb85a] text-white text-xs font-bold transition-colors">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          <span>WhatsApp Remind</span>
+        </a>
+      {% endif %}
+      <a href="{% url 'payments:create' %}?tenancy={{ tenancy.pk }}" class="hf-btn-primary">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Record Payment</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Financial Summary Cards -->
+  <div class="grid grid-cols-2 {% if tenancy.damage_billed > 0 %}lg:grid-cols-5{% else %}lg:grid-cols-4{% endif %} gap-4">
+    <div class="hf-card p-4">
+      <p class="text-xs font-semibold text-slate-500">Rent Due</p>
+      <p class="font-display text-xl font-bold text-slate-900 tabular-nums mt-1">GH₵ {{ tenancy.amount_due|floatformat:2|intcomma }}</p>
+    </div>
+    <div class="hf-card p-4">
+      <p class="text-xs font-semibold text-slate-500">Rent Paid</p>
+      <p class="font-display text-xl font-bold text-emerald-700 tabular-nums mt-1">GH₵ {{ tenancy.amount_paid|floatformat:2|intcomma }}</p>
+    </div>
+    <div class="hf-card p-4">
+      <p class="text-xs font-semibold text-slate-500">Rent Balance</p>
+      <p class="font-display text-xl font-bold {% if tenancy.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %} tabular-nums mt-1">
+        GH₵ {{ tenancy.balance|floatformat:2|intcomma }}
+      </p>
+    </div>
+    {% if tenancy.room.hostel.enable_deposits or tenancy.deposit_due > 0 or tenancy.deposit_collected > 0 %}
+      <div class="hf-card p-4">
+        <div class="flex items-center justify-between gap-1">
+          <p class="text-xs font-semibold text-slate-500">Security Deposit</p>
+          {% if tenancy.deposit_balance > 0 %}
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">Unpaid</span>
+          {% elif tenancy.deposit_due > 0 %}
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">Paid</span>
+          {% endif %}
+        </div>
+        <p class="font-display text-xl font-bold {% if tenancy.deposit_balance > 0 %}text-amber-700{% else %}text-teal-700{% endif %} tabular-nums mt-1">
+          {% if tenancy.deposit_balance > 0 %}
+            GH₵ {{ tenancy.deposit_balance|floatformat:2|intcomma }}
+          {% else %}
+            GH₵ {{ tenancy.deposit_held|floatformat:2|intcomma }}
+          {% endif %}
+        </p>
+        <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">
+          Billed: GH₵ {{ tenancy.deposit_due|floatformat:2|intcomma }} · Held: GH₵ {{ tenancy.deposit_held|floatformat:2|intcomma }}
+        </p>
+      </div>
+    {% endif %}
+    {% if tenancy.damage_billed > 0 %}
+      <div class="hf-card p-4 border-amber-200">
+        <div class="flex items-center justify-between gap-1">
+          <p class="text-xs font-semibold text-amber-900">Inspection Bill</p>
+          {% if tenancy.damage_balance_total > 0 %}
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">Owed</span>
+          {% else %}
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">Cleared</span>
+          {% endif %}
+        </div>
+        <p class="font-display text-xl font-bold {% if tenancy.damage_balance_total > 0 %}text-red-700{% else %}text-emerald-700{% endif %} tabular-nums mt-1">
+          GH₵ {{ tenancy.damage_balance_total|floatformat:2|intcomma }}
+        </p>
+        <p class="text-[11px] text-slate-500 tabular-nums mt-0.5">
+          Billed: GH₵ {{ tenancy.damage_billed|floatformat:2|intcomma }}
+        </p>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if not tenancy.is_confirmed or not tenancy.user_id %}
+    <section class="hf-card border-amber-200 bg-amber-50/50 p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display font-bold text-slate-900 text-sm">Confirm Registration &amp; Create Tenant Portal Account</h2>
+          <p class="text-xs text-slate-600 mt-0.5">
+            Confirming will create a private Tenant Portal login account for <strong>{{ tenancy.full_name }}</strong> and email their credentials.
+          </p>
+        </div>
+        <span class="hf-badge bg-amber-100 text-amber-900 border-amber-200">Pending Confirmation</span>
+      </div>
+      {% if request.user.can_manage_tenants %}
+        <form method="post" action="{% url 'tenants:confirm_registration' tenancy.pk %}" class="flex flex-wrap items-end gap-3">
+          {% csrf_token %}
+          <div class="flex-1 min-w-[220px]">
+            <label class="hf-label">Tenant Email Address *</label>
+            <input type="email" name="email" value="{{ tenancy.email }}" required placeholder="tenant@example.com" class="hf-input">
+          </div>
+          <button type="submit" class="hf-btn-primary">
+            <i data-lucide="user-check" class="w-4 h-4"></i>
+            <span>Confirm &amp; Email Login Details</span>
+          </button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if pending_portal_payments %}
+    <section class="hf-card border-teal-200 bg-teal-50/40 p-5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-display font-bold text-slate-900 text-sm">Pending Tenant Portal Payment Submissions</h2>
+        <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">{{ pending_portal_payments|length }} awaiting review</span>
+      </div>
+      <div class="divide-y divide-teal-200/60 text-xs">
+        {% for sub in pending_portal_payments %}
+          <div class="py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="tabular-nums">
+              <span class="font-bold text-slate-900">GH₵ {{ sub.amount|floatformat:2|intcomma }}</span>
+              <span class="ml-1.5 hf-badge bg-white text-slate-700 border-slate-200">{{ sub.get_category_display }}</span>
+              <span class="text-slate-600 ml-1.5">{{ sub.get_method_display }} · Ref: <strong class="font-mono">{{ sub.payer_reference }}</strong></span>
+              <span class="text-slate-500 block mt-0.5">Submitted {{ sub.created_at|date:"d M Y, H:i" }}</span>
+            </div>
+            {% if request.user.can_manage_finance %}
+              <div class="flex items-center gap-2">
+                <form method="post" action="{% url 'payments:portal_review' sub.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="decision" value="approve">
+                  <button type="submit" class="hf-btn-primary h-8 text-xs px-3">Approve &amp; Credit</button>
+                </form>
+                <form method="post" action="{% url 'payments:portal_review' sub.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="decision" value="reject">
+                  <button type="submit" class="h-8 px-3 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs transition-colors">Reject</button>
+                </form>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <!-- Resident Profile -->
+  <section class="hf-card p-5 space-y-4">
+    <h2 class="font-display font-bold text-slate-900 text-sm pb-2 border-b border-slate-100">Resident Details</h2>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-y-3 gap-x-6 text-sm">
+      <div><span class="text-xs text-slate-500 block">Phone</span><strong class="text-slate-900">{{ tenancy.phone_e164 }}</strong></div>
+      <div><span class="text-xs text-slate-500 block">Email</span><strong class="text-slate-900">{{ tenancy.email|default:"Not provided" }}</strong></div>
+      <div><span class="text-xs text-slate-500 block">Guardian / Emergency</span><strong class="text-slate-900">{{ tenancy.guardian_contact }}</strong></div>
+      <div><span class="text-xs text-slate-500 block">Identification</span><strong class="text-slate-900">{{ tenancy.get_id_type_display }} ({{ tenancy.id_number }})</strong></div>
+      <div>
+        <span class="text-xs text-slate-500 block">Lease Period</span>
+        {% if tenancy.start_date and tenancy.end_date %}
+          <strong class="text-slate-900">{{ tenancy.start_date|date:"d M Y" }} to {{ tenancy.end_date|date:"d M Y" }}</strong>
+        {% else %}
+          <strong class="text-amber-700">Not set yet</strong>
+        {% endif %}
+      </div>
+      <div><span class="text-xs text-slate-500 block">Payment Status</span><strong class="text-slate-900">{{ tenancy.payment_status }}{% if tenancy.is_overdue %} (OVERDUE){% endif %}</strong></div>
+    </div>
+
+    <!-- Staff: Set or Update Lease Duration -->
+    <form method="post" action="{% url 'tenants:set_lease' tenancy.pk %}"
+          class="pt-4 border-t border-slate-100 grid sm:grid-cols-3 gap-3 items-end {% if not tenancy.end_date %}bg-amber-50/60 p-3.5 rounded-md border border-amber-200{% endif %}">
+      {% csrf_token %}
+      <div>
+        <label class="hf-label">Lease Start Date *</label>
+        <input type="date" name="start_date" value="{% if tenancy.start_date %}{{ tenancy.start_date|date:'Y-m-d' }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" required class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Lease End Date *</label>
+        <input type="date" name="end_date" value="{% if tenancy.end_date %}{{ tenancy.end_date|date:'Y-m-d' }}{% else %}{{ default_lease_end|date:'Y-m-d' }}{% endif %}" required class="hf-input">
+      </div>
+      <div>
+        <button type="submit" class="hf-btn-primary w-full">
+          <i data-lucide="calendar" class="w-4 h-4"></i>
+          <span>{% if tenancy.end_date %}Update Lease Dates{% else %}Set Lease Duration{% endif %}</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Rent Payments History -->
+  <section class="hf-card overflow-hidden">
+    <div class="hf-section-header">
+      <h2 class="font-display font-bold text-slate-900 text-sm">Rent Payment History</h2>
+    </div>
+    {% if payments %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead>
+            <tr>
+              <th class="hf-table-th">Receipt No.</th>
+              <th class="hf-table-th">Date</th>
+              <th class="hf-table-th">Method</th>
+              <th class="hf-table-th">Received By</th>
+              <th class="hf-table-th text-right">Amount</th>
+              <th class="hf-table-th text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">
+            {% for p in payments %}
+              <tr class="{% if p.is_voided %}opacity-50 line-through{% endif %}">
+                <td class="py-3 px-4 font-mono text-xs font-semibold text-slate-700">{{ p.receipt_number }}</td>
+                <td class="py-3 px-4 text-xs text-slate-600">{{ p.payment_date|date:"d M Y" }}</td>
+                <td class="py-3 px-4 text-xs text-slate-700">{{ p.get_method_display }}</td>
+                <td class="py-3 px-4 text-xs text-slate-600">{{ p.received_by.full_name }}</td>
+                <td class="py-3 px-4 text-right font-bold text-emerald-700">GH₵ {{ p.amount|floatformat:2|intcomma }}</td>
+                <td class="py-3 px-4 text-right">
+                  <a href="{% url 'payments:receipt' p.pk %}" class="text-xs font-semibold text-teal-700 hover:underline">Receipt</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p-5 text-sm text-slate-500">No rent payments recorded yet.</p>
+    {% endif %}
+  </section>
+
+  {% if tenancy.room.hostel.enable_deposits %}
+    <!-- Deposit Ledger, Billing & Settlement -->
+    <section class="hf-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <h2 class="font-display font-bold text-slate-900 text-sm">Security Deposit (Caution Fee)</h2>
+        <div class="flex flex-wrap gap-3 text-xs tabular-nums">
+          <span class="text-slate-600">Billed: <strong class="text-slate-900">GH₵ {{ tenancy.deposit_due|floatformat:2|intcomma }}</strong></span>
+          <span class="text-slate-600">Paid: <strong class="text-emerald-700">GH₵ {{ tenancy.deposit_collected|floatformat:2|intcomma }}</strong></span>
+          <span class="text-slate-600">Balance: <strong class="{% if tenancy.deposit_balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">GH₵ {{ tenancy.deposit_balance|floatformat:2|intcomma }}</strong></span>
+          <span class="text-slate-600">Held: <strong class="text-teal-700">GH₵ {{ tenancy.deposit_held|floatformat:2|intcomma }}</strong></span>
+        </div>
+      </div>
+
+      {% if request.user.can_manage_finance %}
+        <form method="post" action="{% url 'tenants:bill_deposit' tenancy.pk %}"
+              class="grid sm:grid-cols-3 gap-3 items-end bg-slate-50/70 border border-slate-200 rounded-md p-3.5">
+          {% csrf_token %}
+          <div class="sm:col-span-2">
+            <label class="hf-label">Bill / Set Security Deposit Amount (GH₵)</label>
+            <input type="number" step="0.01" min="0" name="deposit_due" value="{{ tenancy.deposit_due }}" required class="hf-input tabular-nums">
+          </div>
+          <div>
+            <button type="submit" class="hf-btn-primary w-full">Bill Security Deposit</button>
+          </div>
+        </form>
+      {% endif %}
+
+      {% if deposits %}
+        <div class="divide-y divide-slate-100 text-sm">
+          {% for d in deposits %}
+            <div class="py-2.5 flex items-center justify-between gap-3">
+              <div>
+                <span class="font-semibold text-slate-900">{{ d.get_tx_type_display }}</span>
+                <span class="text-xs text-slate-500 ml-1">· {{ d.tx_date|date:"d M Y" }} · {{ d.get_method_display }}</span>
+                {% if d.notes %}<p class="text-xs text-slate-500 mt-0.5">{{ d.notes }}</p>{% endif %}
+              </div>
+              <span class="font-bold text-slate-900 tabular-nums">GH₵ {{ d.amount|floatformat:2|intcomma }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-sm text-slate-500">No deposit transactions recorded yet.</p>
+      {% endif %}
+
+      {% if request.user.can_manage_finance and tenancy.deposit_held > 0 %}
+        <form method="post" action="{% url 'tenants:settle_deposit' tenancy.pk %}"
+              class="pt-4 border-t border-slate-100 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          {% csrf_token %}
+          <div>
+            <label class="hf-label">Settle Held Deposit</label>
+            <select name="tx_type" class="hf-input">
+              <option value="REFUNDED">Refund to Tenant</option>
+              <option value="RETAINED">Retain for Damages</option>
+            </select>
+          </div>
+          <div>
+            <label class="hf-label">Amount (max GH₵ {{ tenancy.deposit_held }})</label>
+            <input type="number" step="0.01" name="amount" max="{{ tenancy.deposit_held }}" required placeholder="0.00" class="hf-input tabular-nums">
+          </div>
+          <div>
+            <label class="hf-label">Reason / Note</label>
+            <input type="text" name="notes" placeholder="Inspection or refund note" class="hf-input">
+          </div>
+          <div>
+            <button type="submit" class="hf-btn-dark w-full">Settle Deposit</button>
+          </div>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if request.user.is_owner %}
+    <div class="grid lg:grid-cols-2 gap-5">
+      <!-- Owner Rent Override -->
+      <section class="hf-card p-5 space-y-3">
+        <h2 class="font-display font-bold text-slate-900 text-sm">Owner: Custom Rent Override</h2>
+        <form method="post" action="{% url 'tenants:override_rent' tenancy.pk %}" class="space-y-3">
+          {% csrf_token %}
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="hf-label">New Rent Amount (GH₵)</label>
+              <input type="number" step="0.01" name="amount_due" value="{{ tenancy.amount_due }}" required class="hf-input tabular-nums">
+            </div>
+            <div>
+              <label class="hf-label">Reason / Discount Note</label>
+              <input type="text" name="note" placeholder="e.g., Early payment discount" class="hf-input">
+            </div>
+          </div>
+          <button type="submit" class="hf-btn-dark w-full">Update Rent</button>
+        </form>
+      </section>
+
+      <!-- Owner Room Transfer -->
+      <section class="hf-card p-5 space-y-3">
+        <h2 class="font-display font-bold text-slate-900 text-sm">Owner: Transfer to Another Room</h2>
+        <form method="post" action="{% url 'tenants:transfer' tenancy.pk %}" class="space-y-3">
+          {% csrf_token %}
+          <div>
+            <label class="hf-label">Destination Room</label>
+            <select name="room" class="hf-input">
+              {% for r in all_rooms %}
+                <option value="{{ r.id }}" {% if r.id == tenancy.room_id %}selected{% endif %}>
+                  {{ r.hostel.name }} - Room {{ r.room_number }} (GH₵ {{ r.rent_per_person|floatformat:0 }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="flex items-center gap-2 text-xs text-slate-700">
+              <input type="checkbox" name="update_rent" checked class="accent-teal-700">
+              <span>Update rent to destination room rate</span>
+            </label>
+            <button type="submit" class="hf-btn-dark">Transfer Room</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  {% endif %}
+
+  <!-- One-Click Lease Renewal -->
+  <section class="hf-card p-5 space-y-4">
+    <h2 class="font-display font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">Renew Lease for Next Term / Year</h2>
+    <form method="post" action="{% url 'tenants:renew' tenancy.pk %}" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      {% csrf_token %}
+      <div>
+        <label class="hf-label">Room</label>
+        <select name="room" class="hf-input">
+          {% for r in all_rooms %}
+            <option value="{{ r.id }}" {% if r.id == tenancy.room_id %}selected{% endif %}>
+              {{ r.hostel.name }} - Rm {{ r.room_number }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">New Start Date</label>
+        <input type="date" name="start_date" value="{{ suggested_renew_start|date:'Y-m-d' }}" required class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">New End Date</label>
+        <input type="date" name="end_date" value="{{ suggested_renew_end|date:'Y-m-d' }}" required class="hf-input">
+      </div>
+      <div class="space-y-2">
+        <label class="flex items-center gap-1.5 text-xs text-slate-600">
+          <input type="checkbox" name="archive_old" checked class="accent-teal-700">
+          <span>Archive current lease</span>
+        </label>
+        <button type="submit" class="hf-btn-primary w-full">Renew Lease</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Check-In / Check-Out Room Inspection, Key Log & Damage Billing -->
+  <section class="hf-card p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+      <h2 class="font-display font-bold text-slate-900 text-sm">Check-In / Check-Out Room Inspection and Damage Billing</h2>
+      {% if tenancy.damage_billed > 0 %}
+        <span class="text-xs font-semibold tabular-nums {% if tenancy.damage_balance_total > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
+          Inspection Bills Owed: GH₵ {{ tenancy.damage_balance_total|floatformat:2|intcomma }}
+        </span>
+      {% endif %}
+    </div>
+
+    {% if inspections %}
+      <div class="divide-y divide-slate-100 text-xs">
+        {% for ins in inspections %}
+          <div class="py-3 space-y-2 {% if ins.is_voided %}opacity-65{% endif %}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-slate-900 {% if ins.is_voided %}line-through{% endif %}">
+                  {{ ins.get_inspection_type_display }} ({{ ins.inspected_at|date:"d M Y" }})
+                </span>
+                {% if ins.is_voided %}
+                  <span class="hf-badge bg-red-50 text-red-700 border-red-200">VOIDED</span>
+                {% endif %}
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-slate-500">Keys: <strong>{{ ins.keys_count }}</strong> · By {{ ins.inspected_by.full_name }}</span>
+                {% if request.user.can_manage_finance and not ins.is_voided %}
+                  <button type="button"
+                          onclick="document.getElementById('void-ins-{{ ins.pk }}').classList.toggle('hidden')"
+                          class="px-2 py-0.5 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-[11px] transition-colors">
+                    Void / Remove
+                  </button>
+                {% endif %}
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="hf-badge {% if ins.fan_ok %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-red-50 text-red-800 border-red-200{% endif %}">Fan: {% if ins.fan_ok %}OK{% else %}Damaged{% endif %}</span>
+              <span class="hf-badge {% if ins.lights_ok %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-red-50 text-red-800 border-red-200{% endif %}">Lights: {% if ins.lights_ok %}OK{% else %}Damaged{% endif %}</span>
+              <span class="hf-badge {% if ins.lock_ok %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-red-50 text-red-800 border-red-200{% endif %}">Lock: {% if ins.lock_ok %}OK{% else %}Damaged{% endif %}</span>
+              <span class="hf-badge {% if ins.mattress_ok %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-red-50 text-red-800 border-red-200{% endif %}">Mattress: {% if ins.mattress_ok %}OK{% else %}Damaged{% endif %}</span>
+              <span class="hf-badge {% if ins.walls_ok %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-red-50 text-red-800 border-red-200{% endif %}">Walls: {% if ins.walls_ok %}OK{% else %}Damaged{% endif %}</span>
+            </div>
+            {% if ins.notes %}<p class="text-slate-600">{{ ins.notes }}</p>{% endif %}
+
+            {% if ins.is_voided %}
+              <div class="rounded-md bg-red-50/70 border border-red-200 p-2.5 text-[11px] text-red-800">
+                <strong>Voided{% if ins.damage_charge > 0 %} (was GH₵ {{ ins.damage_charge|floatformat:2|intcomma }}){% endif %}:</strong>
+                {{ ins.void_reason }}
+                {% if ins.voided_by %} · By {{ ins.voided_by.full_name }}{% endif %}
+                {% if ins.voided_at %} on {{ ins.voided_at|date:"d M Y, H:i" }}{% endif %}
+              </div>
+            {% elif ins.damage_charge > 0 %}
+              <div class="rounded-md bg-amber-50/70 border border-amber-200 p-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="tabular-nums">
+                  <span class="font-bold text-slate-900">Damage Bill: GH₵ {{ ins.damage_charge|floatformat:2|intcomma }}</span>
+                  <span class="text-slate-600 ml-2">Paid/Deducted: GH₵ {{ ins.damage_paid|floatformat:2|intcomma }}</span>
+                  <span class="ml-2 font-bold {% if ins.damage_balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
+                    {% if ins.damage_balance > 0 %}Owed: GH₵ {{ ins.damage_balance|floatformat:2|intcomma }}{% else %}Cleared{% endif %}
+                  </span>
+                </div>
+                {% if request.user.can_manage_finance and ins.damage_balance > 0 %}
+                  <form method="post" action="{% url 'tenants:pay_inspection_charge' tenancy.pk ins.pk %}" class="flex flex-wrap items-center gap-2">
+                    {% csrf_token %}
+                    <input type="number" step="0.01" min="0.01" max="{{ ins.damage_balance }}" name="amount" value="{{ ins.damage_balance }}" required class="hf-input h-8 w-28 text-xs tabular-nums">
+                    <select name="source" class="hf-input h-8 w-36 text-xs">
+                      <option value="DIRECT">Cash / MoMo Paid</option>
+                      {% if tenancy.deposit_held > 0 %}
+                        <option value="DEPOSIT">Deduct from Deposit</option>
+                      {% endif %}
+                    </select>
+                    <button type="submit" class="hf-btn-dark h-8 text-xs px-3">Record</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {% if request.user.can_manage_finance and not ins.is_voided %}
+              <form id="void-ins-{{ ins.pk }}" method="post" action="{% url 'tenants:void_inspection' tenancy.pk ins.pk %}"
+                    class="hidden rounded-md bg-red-50/70 border border-red-200 p-3 flex flex-wrap items-center gap-2">
+                {% csrf_token %}
+                <input type="text" name="reason" required
+                       placeholder="Reason for voiding/removing (e.g., Billed wrong tenant or mistake)"
+                       class="hf-input h-8 flex-1 min-w-[220px] text-xs">
+                <button type="submit" class="h-8 px-3 rounded-md bg-red-700 hover:bg-red-800 text-white font-semibold text-xs transition-colors">
+                  Confirm Void
+                </button>
+                <button type="button" onclick="document.getElementById('void-ins-{{ ins.pk }}').classList.add('hidden')"
+                        class="hf-btn-secondary h-8 text-xs px-3">
+                  Cancel
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'tenants:inspection' tenancy.pk %}" class="pt-3 border-t border-slate-100 space-y-4">
+      {% csrf_token %}
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label class="hf-label">Inspection Type</label>
+          <select name="inspection_type" class="hf-input">
+            {% for val, label in inspection_types %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="hf-label">Keys Issued / Returned</label>
+          <input type="number" name="keys_count" value="1" min="0" class="hf-input tabular-nums">
+        </div>
+        <div>
+          <label class="hf-label">Damage / Repair Bill (GH₵)</label>
+          <input type="number" step="0.01" min="0" name="damage_charge" value="0.00" placeholder="0.00" class="hf-input tabular-nums">
+        </div>
+        <div>
+          <label class="hf-label">Condition / Damage Notes</label>
+          <input type="text" name="notes" placeholder="e.g., Broken fan switch" class="hf-input">
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-4 text-xs font-medium text-slate-700">
+          <label class="flex items-center gap-1.5"><input type="checkbox" name="fan_ok" checked class="accent-teal-700">Fan OK</label>
+          <label class="flex items-center gap-1.5"><input type="checkbox" name="lights_ok" checked class="accent-teal-700">Lights OK</label>
+          <label class="flex items-center gap-1.5"><input type="checkbox" name="lock_ok" checked class="accent-teal-700">Lock OK</label>
+          <label class="flex items-center gap-1.5"><input type="checkbox" name="mattress_ok" checked class="accent-teal-700">Mattress OK</label>
+          <label class="flex items-center gap-1.5"><input type="checkbox" name="walls_ok" checked class="accent-teal-700">Walls OK</label>
+          {% if tenancy.deposit_held > 0 %}
+            <label class="flex items-center gap-1.5 text-teal-800 font-semibold">
+              <input type="checkbox" name="deduct_from_deposit" checked class="accent-teal-700">
+              <span>Auto-deduct bill from Deposit Held</span>
+            </label>
+          {% endif %}
+        </div>
+        <button type="submit" class="hf-btn-dark">Save Inspection</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

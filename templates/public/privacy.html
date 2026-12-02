@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy | HostelFlow{% endblock %}
+{% block body %}
+<div class="min-h-screen flex flex-col bg-slate-50">
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+      <a href="{% url 'home' %}" class="flex items-center gap-2 font-display font-bold text-slate-900">
+        <i data-lucide="building-2" class="w-5 h-5 text-teal-700"></i>
+        <span>HostelFlow</span>
+      </a>
+      <a href="{% url 'home' %}" class="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to home</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-4xl w-full mx-auto px-4 py-10 flex-1">
+    <article class="bg-white border border-slate-200 rounded-lg p-6 sm:p-10 space-y-6 text-sm text-slate-700 leading-relaxed">
+      <div class="border-b border-slate-200 pb-4">
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Privacy Policy</h1>
+        <p class="text-xs text-slate-500 mt-1">Last updated: December 2026</p>
+      </div>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">1. Information We Collect</h2>
+        <p>When you register for accommodation or occupy a room at one of our hostels, management collects only the information required to administer your tenancy and maintain resident safety:</p>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>Full name, phone number, and optional email address.</li>
+          <li>Guardian or emergency contact details.</li>
+          <li>Identification type and number (such as Ghana Card, Student ID, or Passport).</li>
+          <li>Room assignment, lease start and end dates, rent payments, security deposit records, and maintenance requests.</li>
+        </ul>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">2. How We Use Your Information</h2>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>Assign rooms, calculate rent balances, and issue numbered payment receipts.</li>
+          <li>Send payment confirmations, lease expiry notices, and rent balance reminders via email or WhatsApp.</li>
+          <li>Contact your guardian or emergency contact in the event of an urgent safety or medical matter.</li>
+          <li>Track and resolve room maintenance and repair requests.</li>
+        </ul>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">3. Data Storage and Access Control</h2>
+        <p>Tenancy and payment records are stored in a secured PostgreSQL database with encrypted connections. Access to resident records is restricted to authorized hostel owners and caretakers. We do not sell, rent, or trade resident personal data to third parties.</p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">4. Data Retention and Archiving</h2>
+        <p>Completed tenancies are archived automatically 30 days after the lease end date to free room capacity while retaining financial receipt records for accounting and audit purposes in line with applicable Ghanaian regulations, including the Data Protection Act, 2012 (Act 843).</p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">5. Corrections and Inquiries</h2>
+        <p>If any of your registration details are inaccurate or need updating, contact hostel management directly so an authorized owner can correct your record.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-6">
+    <div class="max-w-4xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+      <span>HostelFlow</span>
+      <div class="flex gap-5 font-medium">
+        <a href="{% url 'privacy' %}" class="text-slate-900 font-semibold">Privacy Policy</a>
+        <a href="{% url 'terms' %}" class="hover:text-slate-900">Terms and Conditions</a>
+      </div>
+    </div>
+  </footer>
+</div>
+{% endblock %}

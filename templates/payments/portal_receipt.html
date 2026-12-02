@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Receipt {{ attempt.reference }} | HostelFlow{% endblock %}
+{% block body %}
+<main class="min-h-screen bg-[#f6f8fa] py-8 px-4 flex items-start justify-center print:bg-white print:p-0">
+  <div class="w-full max-w-md space-y-4">
+    <div class="hf-card p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-500 font-bold">Official Payment Receipt</p>
+          <h1 class="font-display text-lg font-bold text-slate-900 mt-0.5">{{ attempt.reference }}</h1>
+        </div>
+        <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">PAID</span>
+      </div>
+
+      <div class="py-3 text-center border-b border-slate-100">
+        <p class="text-xs text-slate-500">Amount Received ({{ attempt.get_category_display }})</p>
+        <p class="font-display text-3xl font-extrabold text-slate-900 tabular-nums mt-1">GH₵ {{ attempt.amount|floatformat:2|intcomma }}</p>
+        <p class="text-xs text-slate-500 mt-1">
+          {{ attempt.get_method_display }} · {% if attempt.verified_at %}{{ attempt.verified_at|date:"d M Y, H:i" }}{% else %}{{ attempt.created_at|date:"d M Y, H:i" }}{% endif %}
+        </p>
+      </div>
+
+      <div class="text-sm space-y-2.5">
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-500">Tenant</span>
+          <span class="font-semibold text-slate-900 text-right">{{ attempt.tenancy.full_name }}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-500">Hostel &amp; Room</span>
+          <span class="font-medium text-slate-900 text-right">{{ attempt.tenancy.room.hostel.name }} · Rm {{ attempt.tenancy.room.room_number }}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-slate-500">Category</span>
+          <span class="font-semibold text-slate-900">{{ attempt.get_category_display }}</span>
+        </div>
+        {% if attempt.payer_reference %}
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">Reference</span>
+            <span class="font-mono text-xs font-medium text-slate-900">{{ attempt.payer_reference }}</span>
+          </div>
+        {% endif %}
+        <div class="flex justify-between gap-2 pt-2.5 border-t border-slate-100">
+          {% if attempt.category == 'DEPOSIT' %}
+            <span class="text-slate-500">Remaining Deposit Balance</span>
+            <span class="font-bold tabular-nums {% if tenancy_fin.deposit_balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
+              GH₵ {% if tenancy_fin.deposit_balance > 0 %}{{ tenancy_fin.deposit_balance|floatformat:2|intcomma }}{% else %}0.00{% endif %}
+            </span>
+          {% elif attempt.category == 'DAMAGE' %}
+            <span class="text-slate-500">Remaining Inspection Bill</span>
+            <span class="font-bold tabular-nums {% if tenancy_fin.damage_balance_total > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
+              GH₵ {{ tenancy_fin.damage_balance_total|floatformat:2|intcomma }}
+            </span>
+          {% else %}
+            <span class="text-slate-500">Remaining Rent Balance</span>
+            <span class="font-bold tabular-nums {% if tenancy_fin.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
+              GH₵ {{ tenancy_fin.balance|floatformat:2|intcomma }}
+            </span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="pt-2 flex gap-2.5 print:hidden">
+        <button type="button" onclick="window.print()" class="hf-btn-dark flex-1">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Print / Save PDF</span>
+        </button>
+        {% if request.user.is_tenant %}
+          <a href="{% url 'tenants:portal' %}" class="hf-btn-secondary flex-1">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back to Portal</span>
+          </a>
+        {% else %}
+          <a href="{% url 'tenants:detail' attempt.tenancy_id %}" class="hf-btn-secondary flex-1">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back to Profile</span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</main>
+{% endblock %}

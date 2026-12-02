@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="min-h-screen flex bg-[#f6f8fa] dark:bg-slate-950 print:block print:bg-white">
+  <!-- Executive Dark-Slate Left Side Panel (Desktop) -->
+  <aside id="desktop-sidebar" class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-slate-900 text-slate-300 border-r border-slate-800 z-30 transition-transform duration-200 print:hidden">
+    <!-- Brand -->
+    <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
+      <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5">
+        <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-600 text-white">
+          <i data-lucide="building-2" class="w-4 h-4"></i>
+        </span>
+        <span class="font-display font-bold tracking-tight text-white text-lg">HostelFlow</span>
+      </a>
+    </div>
+
+    {% if request.user.can_manage_finance %}
+      <!-- Primary Finance Actions -->
+      <div class="p-4 border-b border-slate-800/80 space-y-2">
+        <a href="{% url 'payments:create' %}"
+           class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-md bg-teal-600 hover:bg-teal-500 text-white px-3 text-sm font-semibold transition-colors">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Record Payment</span>
+        </a>
+        <a href="{% url 'payments:bulk_create' %}"
+           class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 text-xs font-medium transition-colors">
+          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+          <span>Bulk Record Payments</span>
+        </a>
+      </div>
+    {% endif %}
+
+    <!-- Navigation Groups -->
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-6 text-sm font-medium">
+      <div class="space-y-0.5">
+        <p class="px-3 text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-2">Operations</p>
+        <a href="{% url 'dashboard' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'dashboard' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'dashboard' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="{% url 'tenants:list' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'tenants' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="users" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'tenants' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Tenants &amp; Debtors</span>
+        </a>
+        <a href="{% url 'tenants:accounts' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'accounts' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="user-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'accounts' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Tenant Accounts</span>
+        </a>
+        <a href="{% url 'tenants:renewals' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'renewals' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'renewals' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Renewals &amp; Move-Outs</span>
+        </a>
+        <a href="{% url 'payments:list' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'payments' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="receipt" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'payments' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Payments Ledger</span>
+        </a>
+        <a href="{% url 'hostels:rooms' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'rooms' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="door-open" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'rooms' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Rooms &amp; Occupancy</span>
+        </a>
+        <a href="{% url 'tenants:maintenance_list' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'maintenance_list' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="wrench" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'maintenance_list' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Maintenance Issues</span>
+        </a>
+        <a href="{% url 'hostels:announcements' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'announcements' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="megaphone" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'announcements' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Notice Board</span>
+        </a>
+      </div>
+
+      <div class="space-y-0.5">
+        <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">Finance &amp; Admin</p>
+        <a href="{% url 'payments:monthly_statement' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'monthly_statement' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'monthly_statement' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Monthly Statement</span>
+        </a>
+        {% if request.user.can_manage_finance %}
+          <a href="{% url 'payments:expenses' %}"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'expenses' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+            <i data-lucide="trending-down" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'expenses' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+            <span>Hostel Expenses</span>
+          </a>
+        {% endif %}
+        {% if request.user.role != 'FINANCE_OFFICER' %}
+          <a href="{% url 'hostels:posters' %}"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'posters' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+            <i data-lucide="qr-code" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'posters' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+            <span>QR Code Posters</span>
+          </a>
+        {% endif %}
+        {% if request.user.can_manage_system %}
+          <a href="{% url 'hostels:import_excel' %}"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'import_excel' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+            <i data-lucide="upload" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'import_excel' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+            <span>Import Excel (.xlsx)</span>
+          </a>
+          <a href="{% url 'hostels:settings' %}"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'settings' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+            <i data-lucide="settings" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'settings' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+            <span>Hostel Settings</span>
+          </a>
+          <a href="/admin/"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
+            <i data-lucide="shield" class="w-4 h-4 shrink-0 text-slate-400"></i>
+            <span>Database Admin</span>
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="space-y-0.5">
+        <p class="px-3 text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-2">Public Links</p>
+        <a href="{% url 'home' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
+          <i data-lucide="globe" class="w-4 h-4 shrink-0 text-slate-400"></i>
+          <span>Public Website</span>
+        </a>
+        {% if request.user.role != 'FINANCE_OFFICER' %}
+          <a href="{% url 'tenants:register' %}" target="_blank"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
+            <i data-lucide="user-plus" class="w-4 h-4 shrink-0 text-slate-400"></i>
+            <span>Registration Form</span>
+          </a>
+          <a href="{% url 'tenants:portal' %}" target="_blank"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
+            <i data-lucide="wallet" class="w-4 h-4 shrink-0 text-slate-400"></i>
+            <span>Tenant Portal</span>
+          </a>
+        {% endif %}
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Mobile Slide-Over Side Panel -->
+  <div id="mobile-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/60 z-40 lg:hidden print:hidden" onclick="toggleMobileDrawer(false)"></div>
+  <aside id="mobile-drawer" class="hidden fixed inset-y-0 left-0 w-64 bg-slate-900 text-slate-200 border-r border-slate-800 z-50 flex-col lg:hidden print:hidden">
+    <div class="h-14 px-4 flex items-center justify-between border-b border-slate-800">
+      <span class="font-display font-bold text-white">HostelFlow</span>
+      <button type="button" onclick="toggleMobileDrawer(false)" class="p-1.5 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close menu">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm font-medium">
+      <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="layout-dashboard" class="w-4 h-4 text-slate-400"></i>Dashboard</a>
+      <a href="{% url 'tenants:list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="users" class="w-4 h-4 text-slate-400"></i>Tenants &amp; Debtors</a>
+      <a href="{% url 'tenants:accounts' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="user-check" class="w-4 h-4 text-slate-400"></i>Tenant Accounts</a>
+      <a href="{% url 'tenants:renewals' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="refresh-cw" class="w-4 h-4 text-slate-400"></i>Renewals &amp; Move-Outs</a>
+      <a href="{% url 'payments:list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="receipt" class="w-4 h-4 text-slate-400"></i>Payments Ledger</a>
+      <a href="{% url 'payments:bulk_create' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>Bulk Record Payments</a>
+      <a href="{% url 'hostels:rooms' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="door-open" class="w-4 h-4 text-slate-400"></i>Rooms &amp; Occupancy</a>
+      <a href="{% url 'tenants:maintenance_list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i>Maintenance Issues</a>
+      <a href="{% url 'hostels:announcements' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="megaphone" class="w-4 h-4 text-slate-400"></i>Notice Board</a>
+      <a href="{% url 'payments:monthly_statement' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-400"></i>Monthly Statement</a>
+      <a href="{% url 'payments:expenses' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="trending-down" class="w-4 h-4 text-slate-400"></i>Hostel Expenses</a>
+      {% if request.user.role != 'FINANCE_OFFICER' %}
+        <a href="{% url 'hostels:posters' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="qr-code" class="w-4 h-4 text-slate-400"></i>QR Code Posters</a>
+      {% endif %}
+      {% if request.user.can_manage_system %}
+        <a href="{% url 'hostels:import_excel' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>Import Excel (.xlsx)</a>
+        <a href="{% url 'hostels:settings' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>Hostel Settings</a>
+        <a href="/admin/" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="shield" class="w-4 h-4 text-slate-400"></i>Database Admin</a>
+      {% endif %}
+      <div class="pt-3 mt-3 border-t border-slate-800">
+        <a href="{% url 'home' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"><i data-lucide="globe" class="w-4 h-4"></i>Public Website</a>
+      </div>
+    </nav>
+    <div class="p-4 border-t border-slate-800">
+      <form method="post" action="{% url 'logout' %}" onsubmit="if (window.caches) { caches.delete('hostelflow-pages-v2'); }">
+        {% csrf_token %}
+        <button type="submit" class="w-full flex items-center justify-center gap-2 rounded-md bg-slate-800 hover:bg-slate-700 py-2 text-xs font-semibold text-slate-200">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Logout</span>
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Column -->
+  <div id="workspace-shell" class="flex-1 flex flex-col min-w-0 lg:pl-64 pb-20 lg:pb-12 transition-[padding] duration-200 print:pl-0 print:pb-0">
+    <!-- Unified Top Navigation Bar -->
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 h-16 px-4 sm:px-6 flex items-center justify-between gap-3 print:hidden">
+      <!-- Left: Sidebar Toggle + Active Page Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="handleSidebarToggle()"
+                class="p-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+                aria-label="Toggle navigation sidebar" title="Toggle sidebar">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <span class="font-display font-bold text-base sm:text-lg text-teal-700 dark:text-teal-400 truncate">
+          {% block topbar_title %}
+            {% if request.resolver_match.url_name == 'dashboard' %}Dashboard
+            {% elif request.resolver_match.app_name == 'tenants' and request.resolver_match.url_name == 'list' %}Tenants &amp; Debtors
+            {% elif request.resolver_match.url_name == 'accounts' %}Tenant Accounts
+            {% elif request.resolver_match.app_name == 'tenants' and request.resolver_match.url_name == 'detail' %}Tenant Profile
+            {% elif request.resolver_match.url_name == 'renewals' %}Renewals &amp; Move-Outs
+            {% elif request.resolver_match.url_name == 'maintenance_list' %}Maintenance Issues
+            {% elif request.resolver_match.app_name == 'payments' and request.resolver_match.url_name == 'list' %}Payments Ledger
+            {% elif request.resolver_match.app_name == 'payments' and request.resolver_match.url_name == 'create' %}Record Payment
+            {% elif request.resolver_match.app_name == 'payments' and request.resolver_match.url_name == 'bulk_create' %}Bulk Record Payments
+            {% elif request.resolver_match.url_name == 'monthly_statement' %}Monthly Statement
+            {% elif request.resolver_match.url_name == 'expenses' %}Hostel Expenses
+            {% elif request.resolver_match.url_name == 'rooms' %}Rooms &amp; Occupancy
+            {% elif request.resolver_match.url_name == 'announcements' %}Notice Board
+            {% elif request.resolver_match.url_name == 'posters' %}QR Code Posters
+            {% elif request.resolver_match.url_name == 'import_excel' %}Import Excel
+            {% elif request.resolver_match.url_name == 'settings' %}Hostel Settings
+            {% else %}HostelFlow{% endif %}
+          {% endblock %}
+        </span>
+      </div>
+
+      <!-- Right: Notifications Bell, Theme Switcher (Light/Dark/System), User Profile Dropdown -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Notification Bell -->
+        <div class="relative" id="topbar-notif-wrap">
+          <button type="button" onclick="toggleTopbarDropdown('topbar-notif-menu')"
+                  class="relative p-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  aria-label="Notifications" title="Notifications">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            {% if topbar_alert_count %}
+              <span class="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-md bg-teal-700 text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                {{ topbar_alert_count }}
+              </span>
+            {% endif %}
+          </button>
+
+          <div id="topbar-notif-menu" class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden z-40">
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Notifications</span>
+              {% if topbar_alert_count %}
+                <span class="text-[11px] font-semibold text-teal-700 dark:text-teal-400">{{ topbar_alert_count }} active</span>
+              {% endif %}
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
+              {% for alert in topbar_alerts %}
+                <a href="{% url alert.url_name %}" class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors">
+                  <span class="mt-0.5 h-7 w-7 rounded-md shrink-0 flex items-center justify-center
+                    {% if alert.tone == 'amber' %}bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400
+                    {% elif alert.tone == 'teal' %}bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400
+                    {% else %}bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300{% endif %}">
+                    <i data-lucide="{{ alert.icon }}" class="w-4 h-4"></i>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-slate-900 dark:text-slate-100">{{ alert.title }}</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ alert.subtitle }}</p>
+                  </div>
+                </a>
+              {% empty %}
+                <div class="px-4 py-6 text-center">
+                  <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">All caught up</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">No pending maintenance, renewals, or unset leases.</p>
+                </div>
+              {% endfor %}
+            </div>
+            <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold">
+              <a href="{% url 'hostels:announcements' %}" class="text-teal-700 dark:text-teal-400 hover:underline">Notice Board</a>
+              <a href="{% url 'tenants:maintenance_list' %}" class="text-slate-600 dark:text-slate-300 hover:underline">Maintenance</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Theme Switcher: Light / Dark / System -->
+        <div class="inline-flex items-center p-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80" role="group" aria-label="Theme preference">
+          <button type="button" data-theme-btn="light" onclick="setThemeMode('light')"
+                  class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  title="Light theme" aria-label="Light theme">
+            <i data-lucide="sun" class="w-4 h-4"></i>
+          </button>
+          <button type="button" data-theme-btn="dark" onclick="setThemeMode('dark')"
+                  class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  title="Dark theme" aria-label="Dark theme">
+            <i data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+          <button type="button" data-theme-btn="system" onclick="setThemeMode('system')"
+                  class="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                  title="System theme" aria-label="System theme">
+            <i data-lucide="monitor" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- User Profile Dropdown -->
+        <div class="relative" id="topbar-user-wrap">
+          <button type="button" onclick="toggleTopbarDropdown('topbar-user-menu')"
+                  class="flex items-center gap-2.5 pl-2 pr-1.5 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  aria-label="Account menu">
+            <div class="hidden sm:block text-right leading-tight">
+              <p class="text-xs font-bold text-slate-900 dark:text-slate-100 max-w-[140px] truncate">{{ request.user.full_name }}</p>
+              <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">{{ request.user.get_role_display }}</p>
+            </div>
+            <span class="h-8 w-8 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+              <i data-lucide="user" class="w-4 h-4"></i>
+            </span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 hidden sm:block"></i>
+          </button>
+
+          <div id="topbar-user-menu" class="hidden absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden z-40">
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+              <p class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{{ request.user.full_name }}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ request.user.email }}</p>
+              <span class="inline-flex mt-1.5 px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 text-[10px] font-bold uppercase tracking-wider">
+                {{ request.user.get_role_display }}
+              </span>
+            </div>
+            <div class="py-1.5 text-xs font-medium">
+              {% if request.user.can_manage_system %}
+                <a href="{% url 'hostels:settings' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
+                  <span>Hostel Settings</span>
+                </a>
+              {% endif %}
+              <a href="{% url 'hostels:announcements' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                <i data-lucide="megaphone" class="w-4 h-4 text-slate-400"></i>
+                <span>Notice Board</span>
+              </a>
+              <a href="{% url 'home' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                <i data-lucide="globe" class="w-4 h-4 text-slate-400"></i>
+                <span>Public Website</span>
+              </a>
+            </div>
+            <div class="border-t border-slate-200 dark:border-slate-800 p-2">
+              <form method="post" action="{% url 'logout' %}" onsubmit="if (window.caches) { caches.delete('hostelflow-pages-v2'); }">
+                {% csrf_token %}
+                <button type="submit" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
+                  <i data-lucide="log-out" class="w-4 h-4"></i>
+                  <span>Sign Out</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    {% if messages %}
+      <div class="max-w-6xl w-full mx-auto px-4 sm:px-8 pt-5 space-y-2 print:hidden">
+        {% for message in messages %}
+          <div class="rounded-md px-4 py-3 text-sm font-medium border flex items-center gap-2.5
+            {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800
+            {% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-900
+            {% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %}">
+            <i data-lucide="{% if message.tags == 'error' %}alert-circle{% elif message.tags == 'warning' %}alert-triangle{% else %}check-circle-2{% endif %}" class="w-4 h-4 shrink-0"></i>
+            <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <main class="max-w-6xl w-full mx-auto px-4 sm:px-8 py-7 flex-1 print:p-0 print:max-w-none">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <!-- Mobile Fixed Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 pb-[env(safe-area-inset-bottom)] print:hidden">
+    <div class="grid grid-cols-5 h-16 items-center text-[11px] font-semibold">
+      <a href="{% url 'dashboard' %}"
+         class="flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'dashboard' %}text-teal-700{% else %}text-slate-500{% endif %}">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span>Home</span>
+      </a>
+      <a href="{% url 'tenants:list' %}"
+         class="flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'tenants' %}text-teal-700{% else %}text-slate-500{% endif %}">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span>Tenants</span>
+      </a>
+      <a href="{% url 'payments:create' %}"
+         class="flex flex-col items-center justify-center gap-1 text-teal-700 font-bold">
+        <span class="h-8 w-10 rounded-md bg-teal-700 text-white flex items-center justify-center">
+          <i data-lucide="plus" class="w-5 h-5"></i>
+        </span>
+        <span>Pay</span>
+      </a>
+      <a href="{% url 'hostels:rooms' %}"
+         class="flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'rooms' %}text-teal-700{% else %}text-slate-500{% endif %}">
+        <i data-lucide="door-open" class="w-5 h-5"></i>
+        <span>Rooms</span>
+      </a>
+      <button type="button" onclick="toggleMobileDrawer(true)"
+              class="flex flex-col items-center justify-center gap-1 text-slate-500">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+        <span>Menu</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<script>
+  function toggleMobileDrawer(open) {
+    const drawer = document.getElementById('mobile-drawer');
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!drawer || !backdrop) return;
+    drawer.classList.toggle('hidden', !open);
+    drawer.classList.toggle('flex', open);
+    backdrop.classList.toggle('hidden', !open);
+  }
+
+  function handleSidebarToggle() {
+    if (window.innerWidth < 1024) {
+      const drawer = document.getElementById('mobile-drawer');
+      toggleMobileDrawer(drawer ? drawer.classList.contains('hidden') : true);
+      return;
+    }
+    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    try { localStorage.setItem('hf-sidebar-collapsed', collapsed ? '1' : '0'); } catch (e) {}
+  }
+
+  function syncThemeButtons(mode) {
+    document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+      const active = btn.getAttribute('data-theme-btn') === mode;
+      btn.classList.toggle('bg-white', active);
+      btn.classList.toggle('dark:bg-slate-700', active);
+      btn.classList.toggle('text-teal-700', active);
+      btn.classList.toggle('dark:text-teal-400', active);
+      btn.classList.toggle('shadow-sm', active);
+      btn.classList.toggle('text-slate-500', !active);
+      btn.classList.toggle('dark:text-slate-400', !active);
+    });
+  }
+
+  function applyThemeMode(mode) {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.dataset.themeMode = mode;
+    syncThemeButtons(mode);
+  }
+
+  function setThemeMode(mode) {
+    try { localStorage.setItem('hf-theme', mode); } catch (e) {}
+    applyThemeMode(mode);
+  }
+
+  function closeAllTopbarDropdowns() {
+    ['topbar-notif-menu', 'topbar-user-menu'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
+  }
+
+  function toggleTopbarDropdown(menuId) {
+    const target = document.getElementById(menuId);
+    if (!target) return;
+    const willOpen = target.classList.contains('hidden');
+    closeAllTopbarDropdowns();
+    if (willOpen) target.classList.remove('hidden');
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#topbar-notif-wrap') && !e.target.closest('#topbar-user-wrap')) {
+      closeAllTopbarDropdowns();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllTopbarDropdowns();
+  });
+
+  (function initWorkspaceChrome() {
+    try {
+      if (localStorage.getItem('hf-sidebar-collapsed') === '1') {
+        document.body.classList.add('sidebar-collapsed');
+      }
+      const mode = localStorage.getItem('hf-theme') || 'system';
+      applyThemeMode(mode);
+    } catch (e) {}
+
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if ((document.documentElement.dataset.themeMode || 'system') === 'system') {
+          applyThemeMode('system');
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

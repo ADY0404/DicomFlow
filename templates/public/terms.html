@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Terms and Conditions | HostelFlow{% endblock %}
+{% block body %}
+<div class="min-h-screen flex flex-col bg-slate-50">
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+      <a href="{% url 'home' %}" class="flex items-center gap-2 font-display font-bold text-slate-900">
+        <i data-lucide="building-2" class="w-5 h-5 text-teal-700"></i>
+        <span>HostelFlow</span>
+      </a>
+      <a href="{% url 'home' %}" class="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Back to home</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-4xl w-full mx-auto px-4 py-10 flex-1">
+    <article class="bg-white border border-slate-200 rounded-lg p-6 sm:p-10 space-y-6 text-sm text-slate-700 leading-relaxed">
+      <div class="border-b border-slate-200 pb-4">
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Terms and Conditions</h1>
+        <p class="text-xs text-slate-500 mt-1">Last updated: December 2026</p>
+      </div>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">1. Registration and Room Allocation</h2>
+        <p>Submitting the online registration form records your occupancy details for the selected hostel and room. Room rent per person is fixed by hostel management and automatically applied to your tenancy account. Providing false identification or duplicate registrations is prohibited.</p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">2. Rent Payments and Receipts</h2>
+        <p>All rent amounts are denominated in Ghana Cedis (GH₵). Payments may be made via Mobile Money (MoMo), Cash, or Bank Transfer to authorized hostel management or caretakers. Each recorded payment generates a unique receipt number. Always verify your updated balance using the Tenant Portal.</p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">3. Security Deposits (Caution Fees)</h2>
+        <p>Where a hostel requires a refundable security deposit, the deposit is tracked separately from rent and cannot be applied toward rent balances during the lease. Upon move-out and room inspection, management will refund the deposit minus any documented deductions for property damage or unpaid obligations.</p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">4. Lease Duration and Overdue Balances</h2>
+        <p>Residents must settle their full rent balance on or before the agreed lease end date. Accounts with unpaid balances past the lease end date are marked overdue and subject to follow-up notices from hostel management.</p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="font-display text-base font-bold text-slate-900">5. Room Care and Maintenance</h2>
+        <p>Residents are responsible for keeping shared and private spaces in good condition and promptly reporting faults through the Tenant Portal. Intentional damage to fixtures, electrical fittings, or furniture may be deducted from the security deposit.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-6">
+    <div class="max-w-4xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+      <span>HostelFlow</span>
+      <div class="flex gap-5 font-medium">
+        <a href="{% url 'privacy' %}" class="hover:text-slate-900">Privacy Policy</a>
+        <a href="{% url 'terms' %}" class="text-slate-900 font-semibold">Terms and Conditions</a>
+      </div>
+    </div>
+  </footer>
+</div>
+{% endblock %}

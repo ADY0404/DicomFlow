@@ -1,0 +1,24 @@
+{% if selected_hostel %}
+  {% if selected_hostel.has_multiple_floors %}
+    <div>
+      <label for="id_floor" class="block text-sm font-medium text-slate-700 mb-1">Floor *</label>
+      <select id="id_floor" name="floor" required
+              hx-get="{% url 'tenants:register_rooms' %}?hostel={{ selected_hostel.id }}"
+              hx-target="#room-select-wrapper"
+              hx-trigger="change"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white focus:border-teal-600 focus:outline-none">
+        <option value="">Select floor</option>
+        {% for val, label in floors %}
+          <option value="{{ val }}" {% if selected_floor == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if form.floor.errors %}<p class="text-xs text-red-600 mt-1">{{ form.floor.errors.0 }}</p>{% endif %}
+    </div>
+  {% endif %}
+
+  <div id="room-select-wrapper">
+    {% include "tenants/partials/register_room_options.html" %}
+  </div>
+{% else %}
+  <p class="text-xs text-slate-400">Select a hostel above to choose your room.</p>
+{% endif %}

@@ -1,0 +1,171 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Bulk Record Payments | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Bulk Record Payments</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Enter amounts for multiple tenants at once. Leave blank to skip a row.</p>
+    </div>
+    <a href="{% url 'payments:create' %}" class="hf-btn-secondary">
+      <i data-lucide="credit-card" class="w-4 h-4"></i>
+      <span>Single Payment</span>
+    </a>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="get" class="hf-card p-3 flex flex-wrap items-center gap-3">
+    <select name="hostel" onchange="this.form.submit()" class="hf-input max-w-xs">
+      <option value="">All Hostels</option>
+      {% for h in hostels %}
+        <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
+      {% endfor %}
+    </select>
+    <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+      <input type="checkbox" name="show_all" value="1" {% if show_all %}checked{% endif %} onchange="this.form.submit()" class="accent-teal-700">
+      <span>Include fully paid tenants (for deposits)</span>
+    </label>
+  </form>
+
+  {% if tenancies %}
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+
+      <!-- Batch Controls -->
+      <div class="hf-card p-4 flex flex-wrap items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Batch Payment Date</label>
+            <input type="date" name="payment_date" value="{{ today|date:'Y-m-d' }}" required class="hf-input w-44">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Set All Methods To</label>
+            <select id="default-method" onchange="applyDefaultMethod(this.value)" class="hf-input w-44">
+              {% for val, label in methods %}
+                <option value="{{ val }}" {% if val == 'MOMO' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="text-right tabular-nums">
+          <p class="text-xs text-slate-500">Batch Total (<span id="batch-count">0</span> rows)</p>
+          <p id="batch-total" class="font-display text-xl font-bold text-teal-700">GH₵ 0.00</p>
+        </div>
+      </div>
+
+      <!-- Responsive Bulk Entry Table -->
+      <div class="hf-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th class="py-3 px-4">Tenant &amp; Room</th>
+                <th class="py-3 px-3 text-right">Balance</th>
+                <th class="py-3 px-3 w-44">Amount (GH₵)</th>
+                <th class="py-3 px-3 w-32">Type</th>
+                <th class="py-3 px-3 w-36">Method</th>
+                <th class="py-3 px-3 w-40">Reference</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              {% for t in tenancies %}
+                <tr class="hover:bg-slate-50/70">
+                  <td class="py-3 px-4">
+                    <p class="font-semibold text-slate-900">{{ t.full_name }}</p>
+                    <p class="text-xs text-slate-500">{{ t.room.hostel.name }} · Rm {{ t.room.room_number }}</p>
+                  </td>
+                  <td class="py-3 px-3 text-right tabular-nums whitespace-nowrap">
+                    <span class="font-bold {% if t.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
+                      GH₵ {{ t.balance|floatformat:2|intcomma }}
+                    </span>
+                    {% if t.balance > 0 %}
+                      <button type="button"
+                              onclick="fillRow('{{ t.pk }}', '{{ t.balance }}')"
+                              class="block ml-auto text-[11px] font-semibold text-teal-700 hover:underline mt-0.5">
+                        Fill Full
+                      </button>
+                    {% endif %}
+                  </td>
+                  <td class="py-3 px-3">
+                    <input type="number" step="0.01" min="0" inputmode="decimal"
+                           id="amt-{{ t.pk }}"
+                           name="amount_{{ t.pk }}"
+                           placeholder="0.00"
+                           oninput="recalcBatch()"
+                           class="bulk-amt hf-input h-9 tabular-nums">
+                  </td>
+                  <td class="py-3 px-3">
+                    <select name="category_{{ t.pk }}" class="hf-input h-9 text-xs">
+                      <option value="RENT">Rent</option>
+                      {% if t.room.hostel.enable_deposits %}
+                        <option value="DEPOSIT">Deposit</option>
+                      {% endif %}
+                    </select>
+                  </td>
+                  <td class="py-3 px-3">
+                    <select name="method_{{ t.pk }}" class="bulk-method hf-input h-9 text-xs">
+                      {% for val, label in methods %}
+                        <option value="{{ val }}" {% if val == 'MOMO' %}selected{% endif %}>{{ val }}</option>
+                      {% endfor %}
+                    </select>
+                  </td>
+                  <td class="py-3 px-3">
+                    <input type="text" name="ref_{{ t.pk }}" placeholder="Optional ref" class="hf-input h-9 text-xs">
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button type="submit" class="hf-btn-primary px-6">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Save Batch Payments</span>
+        </button>
+      </div>
+    </form>
+  {% else %}
+    <div class="hf-card p-8 text-center text-sm text-slate-500">
+      No debtors found for the current filter. Check "Include fully paid tenants" above if you want to record deposits.
+    </div>
+  {% endif %}
+</div>
+
+<script>
+  function fillRow(id, val) {
+    const input = document.getElementById('amt-' + id);
+    if (input) {
+      input.value = parseFloat(val).toFixed(2);
+      recalcBatch();
+    }
+  }
+  function applyDefaultMethod(method) {
+    document.querySelectorAll('.bulk-method').forEach((sel) => {
+      sel.value = method;
+    });
+  }
+  function recalcBatch() {
+    let total = 0;
+    let count = 0;
+    document.querySelectorAll('.bulk-amt').forEach((el) => {
+      const v = parseFloat(el.value);
+      if (!isNaN(v) && v > 0) {
+        total += v;
+        count += 1;
+      }
+    });
+    const countEl = document.getElementById('batch-count');
+    const totalEl = document.getElementById('batch-total');
+    if (countEl) countEl.textContent = count;
+    if (totalEl) {
+      totalEl.textContent = 'GH₵ ' + total.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+  }
+</script>
+{% endblock %}

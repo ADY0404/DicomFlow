@@ -1,0 +1,62 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0F766E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="data:,">
+  <title>{% block title %}HostelFlow{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('hf-theme') || 'system';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.dataset.themeMode = mode;
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div id="offline-banner" class="hidden bg-amber-100 text-amber-950 text-xs font-semibold text-center py-2 px-3 flex items-center justify-center gap-2 border-b border-amber-200">
+    <i data-lucide="wifi-off" class="w-3.5 h-3.5"></i>
+    <span>You are offline. Showing cached pages where available.</span>
+  </div>
+
+  {% block body %}{% endblock %}
+
+  <script>
+    function renderLucideIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+    document.addEventListener('DOMContentLoaded', renderLucideIcons);
+    document.body.addEventListener('htmx:afterSwap', renderLucideIcons);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+    }
+    function syncOnlineBanner() {
+      const el = document.getElementById('offline-banner');
+      if (el) el.classList.toggle('hidden', navigator.onLine);
+    }
+    window.addEventListener('online', syncOnlineBanner);
+    window.addEventListener('offline', syncOnlineBanner);
+    syncOnlineBanner();
+  </script>
+</body>
+</html>

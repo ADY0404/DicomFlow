@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Offline | HostelFlow{% endblock %}
+{% block body %}
+<main class="min-h-screen flex items-center justify-center p-4">
+  <div class="max-w-sm text-center bg-white border border-slate-200 rounded-lg p-6 shadow-sm">
+    <h1 class="text-lg font-bold text-slate-900 mb-2">You're Offline</h1>
+    <p class="text-sm text-slate-600 mb-4">
+      This page hasn't been cached yet. Reconnect to the internet to load live balances or record payments.
+    </p>
+    <button onclick="window.location.reload()"
+      class="rounded-lg bg-teal-600 text-white px-4 py-2 text-sm font-semibold">
+      Try Again
+    </button>
+  </div>
+</main>
+{% endblock %}

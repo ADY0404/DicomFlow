@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: hostelflow-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /login/
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: TIME_ZONE
+        value: Africa/Accra
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: EMAIL_BACKEND
+        value: anymail.backends.brevo.EmailBackend
+      - key: BREVO_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+
+  - type: cron
+    name: hostelflow-weekly-maintenance
+    runtime: docker
+    region: frankfurt
+    # Every Monday at 08:00 UTC = 08:00 Africa/Accra (GMT, no DST)
+    schedule: "0 8 * * 1"
+    dockerCommand: python manage.py run_weekly_maintenance
+    envVars:
+      - key: SECRET_KEY
+        sync: false
+      - key: DEBUG
+        value: "False"
+      - key: TIME_ZONE
+        value: Africa/Accra
+      - key: DATABASE_URL
+        sync: false
+      - key: EMAIL_BACKEND
+        value: anymail.backends.brevo.EmailBackend
+      - key: BREVO_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false

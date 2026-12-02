@@ -1,0 +1,335 @@
+import re
+import uuid
+from decimal import Decimal
+from urllib.parse import quote
+
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models import DecimalField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+
+def normalize_name(value: str) -> str:
+    return re.sub(r"\s+", " ", (value or "").strip()).lower()
+
+
+def normalize_ghana_phone(raw: str) -> str:
+    """Normalize Ghana numbers like '024 123 4567' or '+233241234567' to '+233241234567'."""
+    digits = re.sub(r"[^\d+]", "", (raw or "").strip())
+    if digits.startswith("+233") and len(digits) == 13:
+        return digits
+    if digits.startswith("233") and len(digits) == 12:
+        return f"+{digits}"
+    if digits.startswith("0") and len(digits) == 10:
+        return f"+233{digits[1:]}"
+    if digits.startswith("+") and 10 <= len(digits) <= 16:
+        return digits
+    raise ValidationError("Enter a valid Ghana phone number (e.g., 0241234567 or +233241234567).")
+
+
+class TenancyQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(status=Tenancy.Status.ACTIVE)
+
+    def with_financials(self):
+        from apps.payments.models import DepositTransaction, Payment
+
+        dec_field = DecimalField(max_digits=10, decimal_places=2)
+        zero = Value(Decimal("0.00"), output_field=dec_field)
+
+        rent_paid_sq = (
+            Payment.objects.filter(tenancy_id=OuterRef("pk"), is_voided=False)
+            .values("tenancy_id")
+            .annotate(total=Sum("amount"))
+            .values("total")[:1]
+        )
+        dep_collected_sq = (
+            DepositTransaction.objects.filter(tenancy_id=OuterRef("pk"), tx_type="COLLECTED")
+            .values("tenancy_id")
+            .annotate(total=Sum("amount"))
+            .values("total")[:1]
+        )
+        dep_settled_sq = (
+            DepositTransaction.objects.filter(
+                tenancy_id=OuterRef("pk"),
+                tx_type__in=["REFUNDED", "RETAINED"],
+            )
+            .values("tenancy_id")
+            .annotate(total=Sum("amount"))
+            .values("total")[:1]
+        )
+        dmg_billed_sq = (
+            RoomInspection.objects.filter(tenancy_id=OuterRef("pk"), is_voided=False)
+            .values("tenancy_id")
+            .annotate(total=Sum("damage_charge"))
+            .values("total")[:1]
+        )
+        dmg_paid_sq = (
+            RoomInspection.objects.filter(tenancy_id=OuterRef("pk"), is_voided=False)
+            .values("tenancy_id")
+            .annotate(total=Sum("damage_paid"))
+            .values("total")[:1]
+        )
+
+        amount_paid_expr = Coalesce(Subquery(rent_paid_sq, output_field=dec_field), zero, output_field=dec_field)
+        dep_col_expr = Coalesce(Subquery(dep_collected_sq, output_field=dec_field), zero, output_field=dec_field)
+        dep_set_expr = Coalesce(Subquery(dep_settled_sq, output_field=dec_field), zero, output_field=dec_field)
+        dmg_bill_expr = Coalesce(Subquery(dmg_billed_sq, output_field=dec_field), zero, output_field=dec_field)
+        dmg_paid_expr = Coalesce(Subquery(dmg_paid_sq, output_field=dec_field), zero, output_field=dec_field)
+
+        return self.annotate(
+            amount_paid=amount_paid_expr,
+            balance=ExpressionWrapper(F("amount_due") - amount_paid_expr, output_field=dec_field),
+            deposit_collected=dep_col_expr,
+            deposit_balance=ExpressionWrapper(F("deposit_due") - dep_col_expr, output_field=dec_field),
+            deposit_held=ExpressionWrapper(dep_col_expr - dep_set_expr, output_field=dec_field),
+            damage_billed=dmg_bill_expr,
+            damage_paid_total=dmg_paid_expr,
+            damage_balance_total=ExpressionWrapper(dmg_bill_expr - dmg_paid_expr, output_field=dec_field),
+        )
+
+
+class Tenancy(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        ARCHIVED = "ARCHIVED", "Archived"
+
+    class IDType(models.TextChoices):
+        GHANA_CARD = "GHANA_CARD", "Ghana Card"
+        STUDENT_ID = "STUDENT_ID", "Student ID"
+        PASSPORT = "PASSPORT", "Passport"
+        VOTER_ID = "VOTER_ID", "Voter ID"
+        OTHER = "OTHER", "Other"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="tenancies",
+    )
+    room = models.ForeignKey("hostels.Room", on_delete=models.PROTECT, related_name="tenancies")
+    full_name = models.CharField(max_length=150)
+    normalized_name = models.CharField(max_length=150, db_index=True, editable=False)
+    profile_picture = models.ImageField(upload_to="tenants/photos/", blank=True, null=True)
+    phone_e164 = models.CharField(max_length=20, db_index=True)
+    email = models.EmailField(blank=True, default="")
+    guardian_contact = models.CharField(max_length=150)
+    id_type = models.CharField(max_length=30, choices=IDType.choices, default=IDType.GHANA_CARD)
+    id_number = models.CharField(max_length=60)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True, db_index=True)
+    amount_due = models.DecimalField(max_digits=10, decimal_places=2)
+    deposit_due = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    is_custom_rent = models.BooleanField(default=False)
+    is_confirmed = models.BooleanField(default=True, db_index=True)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+        db_index=True,
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenancyQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "end_date"], name="idx_tenancy_status_end"),
+            models.Index(fields=["room", "status"], name="idx_tenancy_room_status"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(start_date__isnull=True) | Q(end_date__isnull=True) | Q(end_date__gte=F("start_date")),
+                name="ck_tenancy_end_gte_start",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount_due__gte=0),
+                name="ck_tenancy_amount_due_gte_0",
+            ),
+            models.UniqueConstraint(
+                fields=["room", "normalized_name"],
+                condition=Q(status="ACTIVE"),
+                name="uq_active_tenant_per_room",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.phone_e164:
+            self.phone_e164 = normalize_ghana_phone(self.phone_e164)
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError({"end_date": "End date cannot be before start date."})
+
+    def save(self, *args, **kwargs):
+        self.full_name = re.sub(r"\s+", " ", (self.full_name or "").strip())
+        self.normalized_name = normalize_name(self.full_name)
+        if self.amount_due is None and self.room_id:
+            self.amount_due = self.room.rent_per_person
+        if self._state.adding and self.deposit_due == Decimal("0.00") and self.room_id:
+            hostel = self.room.hostel
+            if hostel.enable_deposits and hostel.default_deposit > 0:
+                self.deposit_due = hostel.default_deposit
+        super().save(*args, **kwargs)
+
+    @property
+    def days_left(self) -> int | None:
+        if not self.end_date:
+            return None
+        return (self.end_date - timezone.localdate()).days
+
+    @property
+    def initials(self) -> str:
+        parts = [p[0].upper() for p in (self.full_name or "").split() if p]
+        return "".join(parts[:2]) or "T"
+
+    def get_payment_status(self, amount_paid: Decimal) -> str:
+        if amount_paid >= self.amount_due:
+            return "Completed"
+        if amount_paid == 0:
+            return "Not Paid"
+        return "Partial"
+
+    def whatsapp_reminder_url(self, balance: Decimal) -> str:
+        wa_digits = self.phone_e164.lstrip("+")
+        msg = (
+            f"Hello {self.full_name}, this is a friendly reminder regarding your hostel rent "
+            f"for {self.room.hostel.name} (Room {self.room.room_number}). "
+            f"Your outstanding balance is GH₵ {balance:,.2f}. Thank you."
+        )
+        return f"https://wa.me/{wa_digits}?text={quote(msg)}"
+
+    def __str__(self):
+        return f"{self.full_name} — {self.room}"
+
+
+class MaintenanceRequest(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        IN_PROGRESS = "IN_PROGRESS", "In Progress"
+        RESOLVED = "RESOLVED", "Resolved"
+
+    class Priority(models.TextChoices):
+        LOW = "LOW", "Low"
+        MEDIUM = "MEDIUM", "Medium"
+        HIGH = "HIGH", "High"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey(
+        Tenancy,
+        on_delete=models.CASCADE,
+        related_name="maintenance_requests",
+    )
+    title = models.CharField(max_length=150)
+    description = models.TextField()
+    priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.MEDIUM)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True)
+    resolution_notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.title} ({self.tenancy.room})"
+
+
+class RoomInspection(models.Model):
+    """Check-In / Check-Out room condition checklist and key log tied to deposit settlement."""
+
+    class InspectionType(models.TextChoices):
+        CHECK_IN = "CHECK_IN", "Check-In"
+        CHECK_OUT = "CHECK_OUT", "Check-Out"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey(
+        Tenancy,
+        on_delete=models.CASCADE,
+        related_name="inspections",
+    )
+    inspection_type = models.CharField(
+        max_length=16,
+        choices=InspectionType.choices,
+        default=InspectionType.CHECK_IN,
+    )
+    keys_count = models.PositiveSmallIntegerField(default=1)
+    fan_ok = models.BooleanField(default=True)
+    lights_ok = models.BooleanField(default=True)
+    lock_ok = models.BooleanField(default=True)
+    mattress_ok = models.BooleanField(default=True)
+    walls_ok = models.BooleanField(default=True)
+    damage_charge = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    damage_paid = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    notes = models.TextField(blank=True, default="")
+    inspected_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        related_name="room_inspections",
+    )
+    inspected_at = models.DateTimeField(auto_now_add=True)
+    is_voided = models.BooleanField(default=False, db_index=True)
+    void_reason = models.CharField(max_length=255, blank=True, default="")
+    voided_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="voided_inspections",
+    )
+    voided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-inspected_at"]
+
+    @property
+    def damage_balance(self) -> Decimal:
+        if self.is_voided:
+            return Decimal("0.00")
+        return max(Decimal("0.00"), self.damage_charge - self.damage_paid)
+
+    def __str__(self):
+        return f"{self.get_inspection_type_display()} ({self.tenancy.full_name})"
+
+
+class RenewalDecision(models.Model):
+    """Resident end-of-lease decision: Stay (with optional room change) or Move Out."""
+
+    class Decision(models.TextChoices):
+        STAY = "STAY", "Staying / Renewing"
+        LEAVE = "LEAVE", "Not Staying / Moving Out"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending Review"
+        PROCESSED = "PROCESSED", "Processed"
+        REJECTED = "REJECTED", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.OneToOneField(
+        Tenancy,
+        on_delete=models.CASCADE,
+        related_name="renewal_decision",
+    )
+    decision = models.CharField(max_length=12, choices=Decision.choices)
+    preferred_room = models.ForeignKey(
+        "hostels.Room",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="renewal_requests",
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    notes = models.TextField(blank=True, default="")
+    submitted_at = models.DateTimeField(auto_now=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+
+    def __str__(self):
+        return f"{self.tenancy.full_name}: {self.get_decision_display()} ({self.status})"

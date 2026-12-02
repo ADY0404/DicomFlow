@@ -1,0 +1,61 @@
+{% extends "app_base.html" %}
+{% block title %}QR Code Posters | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Printable QR Code Posters</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Print and display at hostel entrances for instant tenant registration and balance lookup</p>
+    </div>
+    <button type="button" onclick="window.print()"
+            class="inline-flex items-center gap-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 text-xs font-bold transition-colors">
+      <i data-lucide="printer" class="w-4 h-4"></i>
+      <span>Print Posters</span>
+    </button>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-6">
+    <!-- Registration QR Poster -->
+    <section class="bg-white border-2 border-slate-900 rounded-lg p-8 text-center space-y-4">
+      <p class="text-xs font-bold uppercase tracking-widest text-teal-700">New Residents</p>
+      <h2 class="font-display text-2xl font-bold text-slate-900">Scan to Register Your Room</h2>
+      <p class="text-sm text-slate-600">
+        Point your phone camera at the QR code below to complete your HostelFlow tenancy registration online.
+      </p>
+      <div class="flex justify-center py-4">
+        <div id="qr-register" class="p-3 border border-slate-200 rounded-md bg-white"></div>
+      </div>
+      <p class="text-xs font-mono text-slate-500 break-all">{{ register_url }}</p>
+    </section>
+
+    <!-- Tenant Portal QR Poster -->
+    <section class="bg-white border-2 border-slate-900 rounded-lg p-8 text-center space-y-4">
+      <p class="text-xs font-bold uppercase tracking-widest text-teal-700">Current Residents</p>
+      <h2 class="font-display text-2xl font-bold text-slate-900">Check Balance and Report Repairs</h2>
+      <p class="text-sm text-slate-600">
+        Scan to verify your rent balance in GH₵, view payment receipts, or submit a room maintenance request.
+      </p>
+      <div class="flex justify-center py-4">
+        <div id="qr-portal" class="p-3 border border-slate-200 rounded-md bg-white"></div>
+      </div>
+      <p class="text-xs font-mono text-slate-500 break-all">{{ portal_url }}</p>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script>
+  function renderQr(containerId, url) {
+    const el = document.getElementById(containerId);
+    if (!el || typeof qrcode === 'undefined') return;
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    el.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2 });
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    renderQr('qr-register', '{{ register_url|escapejs }}');
+    renderQr('qr-portal', '{{ portal_url|escapejs }}');
+  });
+</script>
+{% endblock %}

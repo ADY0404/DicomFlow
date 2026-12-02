@@ -1,0 +1,163 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  body {
+    background-color: #f6f8fa;
+    color: #0f172a;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  html.dark body {
+    background-color: #0b1120;
+    color: #e2e8f0;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Poppins", "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* Suppress Edge/IE duplicate native password reveal eye icon */
+  input[type="password"]::-ms-reveal,
+  input[type="password"]::-ms-clear {
+    display: none;
+  }
+}
+
+@layer components {
+  .hf-card {
+    @apply bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.03)];
+  }
+
+  .hf-section-header {
+    @apply px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2;
+  }
+
+  .hf-label {
+    @apply block text-[13px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5;
+  }
+
+  .hf-input {
+    @apply w-full h-10 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 px-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-teal-700 dark:focus:border-teal-500 focus:ring-2 focus:ring-teal-700/15 focus:outline-none transition-colors;
+  }
+
+  .hf-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 h-10 rounded-md bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,118,110,0.2)] transition-colors cursor-pointer;
+  }
+
+  .hf-btn-dark {
+    @apply inline-flex items-center justify-center gap-2 h-10 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-4 text-sm font-semibold transition-colors cursor-pointer;
+  }
+
+  .hf-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 h-10 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 px-4 text-sm font-semibold transition-colors cursor-pointer;
+  }
+
+  .hf-badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border;
+  }
+
+  .hf-table-th {
+    @apply py-3.5 px-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800;
+  }
+}
+
+/* Global dark-mode surface & typography harmonizer for existing pages */
+html.dark .bg-white {
+  background-color: #0f172a;
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/50 {
+  background-color: #162033;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100,
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1e293b;
+}
+html.dark .text-slate-900 {
+  color: #f1f5f9;
+}
+html.dark .text-slate-800 {
+  color: #e2e8f0;
+}
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+html.dark .text-slate-600 {
+  color: #94a3b8;
+}
+html.dark .text-slate-500 {
+  color: #94a3b8;
+}
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/60:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: #1e293b;
+}
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+/* Collapsible desktop sidebar state */
+@media (min-width: 1024px) {
+  body.sidebar-collapsed #desktop-sidebar {
+    transform: translateX(-100%);
+  }
+  body.sidebar-collapsed #workspace-shell {
+    padding-left: 0 !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Executive Print Stylesheet: zero navigation chrome on printed statements, receipts & QR posters */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  aside,
+  header,
+  nav,
+  #offline-banner,
+  #mobile-drawer,
+  #mobile-drawer-backdrop,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+}

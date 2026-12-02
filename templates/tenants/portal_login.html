@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Tenant Portal Sign In | HostelFlow{% endblock %}
+{% block body %}
+<main class="min-h-screen flex items-center justify-center p-4 bg-[#f6f8fa]">
+  <div class="w-full max-w-sm hf-card p-6 space-y-5">
+    <div>
+      <a href="{% url 'home' %}" class="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+        <span>Back to website</span>
+      </a>
+      <div class="mt-4 flex items-center gap-3">
+        <span class="inline-flex h-11 w-11 items-center justify-center rounded-md bg-teal-700 text-white shrink-0">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </span>
+        <div>
+          <h1 class="font-display text-xl font-bold text-slate-900">Tenant Portal Sign In</h1>
+          <p class="text-xs text-slate-500">Check balance, pay online, and view receipts</p>
+        </div>
+      </div>
+    </div>
+
+    {% if form.errors %}
+      <div class="rounded-md bg-red-50 border border-red-200 p-3 text-xs font-medium text-red-700 flex items-start gap-2">
+        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <span>
+          {% if form.non_field_errors %}
+            {{ form.non_field_errors.0 }}
+          {% else %}
+            Invalid email or password. Please check the credentials emailed to you.
+          {% endif %}
+        </span>
+      </div>
+    {% endif %}
+
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label class="hf-label">Tenant Email *</label>
+        <input type="email" name="username" required autofocus placeholder="you@example.com" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Password *</label>
+        <div class="flex items-center gap-1.5">
+          <input id="tenant-login-password" type="password" name="password" required placeholder="Enter your password" class="hf-input flex-1">
+          <button type="button" onclick="toggleTenantLoginPassword()" aria-label="Toggle password visibility"
+                  class="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 transition-colors">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <button type="submit" class="hf-btn-primary w-full h-11">
+        <span>Sign In to Tenant Portal</span>
+        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </button>
+    </form>
+
+    <p class="text-[11px] text-slate-500 text-center leading-relaxed pt-2 border-t border-slate-100">
+      New resident? <a href="{% url 'tenants:register' %}" class="text-teal-700 font-semibold hover:underline">Complete registration</a> first. Your login details are emailed once hostel management confirms your registration.
+    </p>
+  </div>
+</main>
+<script>
+  function toggleTenantLoginPassword() {
+    const inp = document.getElementById('tenant-login-password');
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  }
+</script>
+{% endblock %}

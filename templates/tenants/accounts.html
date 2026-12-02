@@ -1,0 +1,119 @@
+{% extends "app_base.html" %}
+{% block title %}Tenant Accounts | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Tenant Portal Accounts</h1>
+      <p class="text-sm text-slate-500 mt-0.5">Confirm pending registrations, manage tenant portal logins, and email password resets.</p>
+    </div>
+    <form method="get" class="flex items-center gap-2">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search name, email, or phone..." class="hf-input w-64">
+      <button type="submit" class="hf-btn-dark">Search</button>
+    </form>
+  </div>
+
+  {% if unconfirmed %}
+    <section class="hf-card border-amber-200 bg-amber-50/40 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="user-check" class="w-4 h-4 text-amber-800"></i>
+          <h2 class="font-display font-bold text-slate-900 text-base">Pending Registration Confirmations ({{ unconfirmed|length }})</h2>
+        </div>
+        <span class="hf-badge bg-amber-100 text-amber-900 border-amber-200">Needs Account Creation</span>
+      </div>
+      <div class="divide-y divide-amber-200/60">
+        {% for t in unconfirmed %}
+          <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <a href="{% url 'tenants:detail' t.pk %}" class="font-semibold text-slate-900 hover:text-teal-700">{{ t.full_name }}</a>
+              <p class="text-xs text-slate-600 mt-0.5">
+                {{ t.room.hostel.name }} · Room {{ t.room.room_number }} · {{ t.phone_e164 }}
+              </p>
+            </div>
+            {% if request.user.can_manage_tenants %}
+              <form method="post" action="{% url 'tenants:confirm_registration' t.pk %}" class="flex flex-wrap items-center gap-2">
+                {% csrf_token %}
+                <input type="email" name="email" value="{{ t.email }}" required placeholder="tenant@example.com" class="hf-input h-9 w-56 text-sm">
+                <button type="submit" class="hf-btn-primary h-9 px-3.5 text-sm">Confirm &amp; Email Login</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="hf-card overflow-hidden">
+    <div class="hf-section-header">
+      <h2 class="font-display font-bold text-slate-900 text-base">Active &amp; Confirmed Tenant Accounts ({{ account_rows|length }})</h2>
+    </div>
+    {% if account_rows %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead>
+            <tr>
+              <th class="hf-table-th">Tenant</th>
+              <th class="hf-table-th">Portal Email</th>
+              <th class="hf-table-th">Hostel &amp; Room</th>
+              <th class="hf-table-th">Status</th>
+              <th class="hf-table-th text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            {% for row in account_rows %}
+              <tr class="hover:bg-slate-50/60">
+                <td class="py-3.5 px-4 font-semibold text-slate-900">
+                  {% if row.tenancy %}
+                    <a href="{% url 'tenants:detail' row.tenancy.pk %}" class="hover:text-teal-700">{{ row.user.full_name }}</a>
+                  {% else %}
+                    {{ row.user.full_name }}
+                  {% endif %}
+                  {% if row.user.phone_e164 %}
+                    <span class="block text-xs font-normal text-slate-500">{{ row.user.phone_e164 }}</span>
+                  {% endif %}
+                </td>
+                <td class="py-3.5 px-4 text-slate-700">{{ row.user.email }}</td>
+                <td class="py-3.5 px-4 text-slate-600">
+                  {% if row.tenancy %}
+                    {{ row.tenancy.room.hostel.name }} · Rm {{ row.tenancy.room.room_number }}
+                  {% else %}
+                    <span class="text-slate-400">Unlinked</span>
+                  {% endif %}
+                </td>
+                <td class="py-3.5 px-4">
+                  {% if row.user.is_active %}
+                    <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Active</span>
+                  {% else %}
+                    <span class="hf-badge bg-red-50 text-red-800 border-red-200">Disabled</span>
+                  {% endif %}
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  {% if request.user.can_manage_tenants %}
+                    <div class="inline-flex items-center gap-2">
+                      <form method="post" action="{% url 'tenants:reset_tenant_password' row.user.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="hf-btn-secondary h-8 px-3 text-xs">Reset &amp; Email Password</button>
+                      </form>
+                      <form method="post" action="{% url 'tenants:toggle_tenant_account' row.user.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="text-xs font-semibold {% if row.user.is_active %}text-red-700{% else %}text-teal-700{% endif %} hover:underline px-1">
+                          {% if row.user.is_active %}Disable{% else %}Enable{% endif %}
+                        </button>
+                      </form>
+                    </div>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-8 text-center text-sm text-slate-500">
+        No confirmed tenant portal accounts yet. Confirm a tenant's registration to create their login account automatically.
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

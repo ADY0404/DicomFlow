@@ -1,0 +1,132 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Record Payment | HostelFlow{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto space-y-4">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Record Payment</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Logged under: <strong class="text-slate-800">{{ request.user.full_name }}</strong></p>
+    </div>
+    <a href="{% url 'payments:bulk_create' %}" class="hf-btn-secondary">
+      <i data-lucide="layers" class="w-4 h-4"></i>
+      <span>Bulk Mode</span>
+    </a>
+  </div>
+
+  <div class="hf-card p-6">
+    {% if form.errors %}
+      <div class="mb-4 rounded-md bg-red-50 border border-red-200 p-3 text-xs text-red-800 space-y-1">
+        {% for field, errs in form.errors.items %}
+          <p><strong>{{ field }}:</strong> {{ errs.0 }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" class="space-y-5">
+      {% csrf_token %}
+
+      <!-- Tenant Selector -->
+      <div>
+        <label for="id_tenancy" class="hf-label">Tenant *</label>
+        <select id="id_tenancy" name="tenancy" required onchange="updateSelectedBalance(this)" class="hf-input">
+          <option value="" data-balance="0">Select tenant...</option>
+          {% for t in active_tenancies %}
+            <option value="{{ t.pk }}"
+                    data-balance="{{ t.balance }}"
+                    data-deposits="{{ t.room.hostel.enable_deposits|yesno:'true,false' }}"
+                    {% if preselected_id == t.pk|stringformat:'s' %}selected{% endif %}>
+              {{ t.full_name }} - {{ t.room.hostel.name }} Rm {{ t.room.room_number }} (Bal: GH₵ {{ t.balance|floatformat:2 }})
+            </option>
+          {% endfor %}
+        </select>
+        <div id="balance-hint" class="hidden mt-2 flex items-center justify-between text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
+          <span class="text-slate-600">Current Rent Balance: <strong id="balance-val" class="text-red-700 tabular-nums"></strong></span>
+          <button type="button" onclick="fillFullBalance()" class="text-teal-700 font-bold hover:underline">
+            Fill Full Balance
+          </button>
+        </div>
+      </div>
+
+      <!-- Payment Type -->
+      <div>
+        <label class="hf-label">Payment Type *</label>
+        <div class="grid grid-cols-2 gap-2.5">
+          <label class="flex items-center justify-center gap-2 border border-slate-300 rounded-md h-10 text-sm font-semibold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
+            <input type="radio" name="category" value="RENT" checked class="accent-teal-700">
+            <span>Rent</span>
+          </label>
+          <label id="deposit-option" class="flex items-center justify-center gap-2 border border-slate-300 rounded-md h-10 text-sm font-semibold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
+            <input type="radio" name="category" value="DEPOSIT" class="accent-teal-700">
+            <span>Deposit</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Amount -->
+      <div>
+        <label for="id_amount" class="hf-label">Amount (GH₵) *</label>
+        <input id="id_amount" type="number" inputmode="decimal" step="0.01" min="0.01" name="amount" required
+               placeholder="0.00"
+               class="w-full h-12 rounded-md border border-slate-300 px-3 text-lg font-display font-bold tabular-nums focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 focus:outline-none">
+      </div>
+
+      <!-- Method -->
+      <div>
+        <label class="hf-label">Payment Method *</label>
+        <div class="grid grid-cols-3 gap-2.5">
+          {% for val, label in methods %}
+            <label class="flex items-center justify-center border border-slate-300 rounded-md h-10 text-xs font-bold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
+              <input type="radio" name="method" value="{{ val }}" {% if val == 'MOMO' %}checked{% endif %} class="sr-only">
+              <span>{{ val }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Reference & Date -->
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="hf-label">MoMo / Bank Reference (Optional)</label>
+          <input type="text" name="reference_no" placeholder="e.g., TXN-88412" class="hf-input">
+        </div>
+        <div>
+          <label class="hf-label">Payment Date</label>
+          <input type="date" name="payment_date" value="{{ form.payment_date.value|date:'Y-m-d'|default:form.payment_date.value }}" required class="hf-input">
+        </div>
+      </div>
+
+      <button type="submit" class="hf-btn-primary w-full h-11">
+        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+        <span>Confirm Payment</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  let currentBalance = 0;
+  function updateSelectedBalance(selectEl) {
+    const opt = selectEl.options[selectEl.selectedIndex];
+    const bal = parseFloat(opt?.dataset?.balance || '0');
+    currentBalance = bal;
+    const hint = document.getElementById('balance-hint');
+    const val = document.getElementById('balance-val');
+    if (selectEl.value && bal > 0) {
+      val.textContent = 'GH₵ ' + bal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      hint.classList.remove('hidden');
+    } else {
+      hint.classList.add('hidden');
+    }
+  }
+  function fillFullBalance() {
+    if (currentBalance > 0) {
+      document.getElementById('id_amount').value = currentBalance.toFixed(2);
+    }
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const sel = document.getElementById('id_tenancy');
+    if (sel) updateSelectedBalance(sel);
+  });
+</script>
+{% endblock %}
