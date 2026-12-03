@@ -58,6 +58,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -103,7 +104,8 @@ if ACTIVE_DB_URL:
     DATABASES = {
         "default": dj_database_url.parse(
             ACTIVE_DB_URL,
-            conn_max_age=0,  # Recommended for Supabase Supavisor Transaction Pooler (port 6543)
+            conn_max_age=60,  # Reuse pooled connections on warm instances to eliminate per-request TLS handshakes
+            conn_health_checks=True,
             ssl_require=True,
         )
     }

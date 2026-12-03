@@ -211,7 +211,7 @@
         {% if request.user.can_manage_tenants %}
           <div class="p-5 sm:p-6">
             <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Modify Account &amp; Login Credentials</p>
-            <form method="post" action="{% url 'tenants:update_tenant_account' row.user.pk %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+            <form method="post" action="{% url 'tenants:update_tenant_account' row.user.pk %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
               {% csrf_token %}
               <div>
                 <label class="hf-label">Full Name *</label>
@@ -225,9 +225,22 @@
                 <label class="hf-label">Phone Number</label>
                 <input type="tel" name="phone" value="{{ row.user.phone_e164 }}" placeholder="0241234567" class="hf-input">
               </div>
-              <div>
-                <label class="hf-label">New Password (Optional)</label>
-                <input type="password" name="new_password" minlength="8" placeholder="Leave blank to keep" class="hf-input">
+              <div class="sm:col-span-2">
+                <label class="hf-label">New Password (Optional, min 8 chars)</label>
+                <div class="flex gap-1.5">
+                  <div class="relative flex-1">
+                    <input type="password" id="tenant-pw-{{ row.user.pk }}" name="new_password" minlength="8" placeholder="Leave blank to keep current" class="hf-input pr-10">
+                    <button type="button" onclick="toggleTenantPw('tenant-pw-{{ row.user.pk }}')"
+                            class="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-700" title="Show or hide password" aria-label="Show or hide password">
+                      <i data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                  <button type="button" onclick="generateTenantPw('tenant-pw-{{ row.user.pk }}')"
+                          class="hf-btn-secondary h-10 px-3 text-xs shrink-0" title="Generate strong password">
+                    <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+                    <span>Generate</span>
+                  </button>
+                </div>
               </div>
               <div>
                 <button type="submit" class="hf-btn-primary w-full">
@@ -246,4 +259,26 @@
     {% endfor %}
   </section>
 </div>
+
+<script>
+  function toggleTenantPw(inputId) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  }
+  function generateTenantPw(inputId) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$';
+    let pw = '';
+    for (let i = 0; i < 10; i++) {
+      pw += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    const inp = document.getElementById(inputId);
+    if (inp) {
+      inp.value = pw;
+      inp.type = 'text';
+      inp.focus();
+      inp.select();
+    }
+  }
+</script>
 {% endblock %}

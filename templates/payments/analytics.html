@@ -234,55 +234,68 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>
-  document.addEventListener('DOMContentLoaded', () => {
-    if (!window.Chart) return;
-    const monthsData = {{ months_series_json|safe }};
-    const methodData = {{ method_chart_json|safe }};
+  (function () {
+    function renderAnalyticsCharts() {
+      if (!window.Chart) return;
+      const monthsData = {{ months_series_json|safe }};
+      const methodData = {{ method_chart_json|safe }};
 
-    const cfCtx = document.getElementById('cashFlowChart');
-    if (cfCtx) {
-      new Chart(cfCtx, {
-        type: 'bar',
-        data: {
-          labels: monthsData.map((d) => d.label),
-          datasets: [
-            { label: 'Cash Inflow (GH₵)', data: monthsData.map((d) => d.inflow), backgroundColor: '#0f766e', borderRadius: 4 },
-            { label: 'Expenses (GH₵)', data: monthsData.map((d) => d.expenses), backgroundColor: '#d97706', borderRadius: 4 }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: '#334155' } } },
-          scales: {
-            x: { ticks: { color: '#475569' }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { color: '#475569' }, grid: { color: '#e2e8f0' } }
+      const cfCtx = document.getElementById('cashFlowChart');
+      if (cfCtx) {
+        const oldCf = Chart.getChart(cfCtx);
+        if (oldCf) oldCf.destroy();
+        new Chart(cfCtx, {
+          type: 'bar',
+          data: {
+            labels: monthsData.map((d) => d.label),
+            datasets: [
+              { label: 'Cash Inflow (GH₵)', data: monthsData.map((d) => d.inflow), backgroundColor: '#0f766e', borderRadius: 4 },
+              { label: 'Expenses (GH₵)', data: monthsData.map((d) => d.expenses), backgroundColor: '#d97706', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#334155' } } },
+            scales: {
+              x: { ticks: { color: '#475569' }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: '#475569' }, grid: { color: '#e2e8f0' } }
+            }
           }
-        }
-      });
-    }
+        });
+      }
 
-    const mCtx = document.getElementById('methodChart');
-    if (mCtx) {
-      new Chart(mCtx, {
-        type: 'doughnut',
-        data: {
-          labels: methodData.labels,
-          datasets: [{
-            data: methodData.values,
-            backgroundColor: ['#0f766e', '#0ea5e9', '#334155'],
-            borderWidth: 1
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } }
-        }
-      });
+      const mCtx = document.getElementById('methodChart');
+      if (mCtx) {
+        const oldM = Chart.getChart(mCtx);
+        if (oldM) oldM.destroy();
+        new Chart(mCtx, {
+          type: 'doughnut',
+          data: {
+            labels: methodData.labels,
+            datasets: [{
+              data: methodData.values,
+              backgroundColor: ['#0f766e', '#0ea5e9', '#334155'],
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
     }
-  });
+    if (window.Chart) {
+      renderAnalyticsCharts();
+    } else {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';
+      s.onload = renderAnalyticsCharts;
+      document.head.appendChild(s);
+    }
+  })();
 </script>
 {% endblock %}

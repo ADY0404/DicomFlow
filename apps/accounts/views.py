@@ -126,6 +126,12 @@ class TenantLoginView(auth_views.LoginView):
 def dashboard_view(request):
     if getattr(request.user, "is_tenant", False):
         return redirect("tenants:portal")
+    from django.core.cache import cache
+
+    cached_ctx = cache.get("hf:dashboard_ctx:v1")
+    if cached_ctx is not None:
+        return render(request, "dashboard/index.html", cached_ctx)
+
     today = timezone.localdate()
     expiring_cutoff = today + timedelta(days=14)
     hostels = list(Hostel.objects.filter(is_active=True).order_by("name"))
@@ -286,4 +292,5 @@ def dashboard_view(request):
         "over_capacity_count": over_capacity_count,
         "chart_data_json": json.dumps(chart_data),
     }
+    cache.set("hf:dashboard_ctx:v1", context, 8)
     return render(request, "dashboard/index.html", context)

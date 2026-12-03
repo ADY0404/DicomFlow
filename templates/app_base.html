@@ -29,8 +29,8 @@
       </div>
     {% endif %}
 
-    <!-- Collapsible Navigation Dropdown Groups -->
-    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-3 text-sm font-medium">
+    <!-- Collapsible Navigation Dropdown Groups (hx-boost for sub-500ms SPA-like page transitions) -->
+    <nav hx-boost="true" class="flex-1 overflow-y-auto px-3 py-4 space-y-3 text-sm font-medium">
       <!-- Group 1: Overview & Residents -->
       <div class="space-y-1" data-nav-group="overview">
         <button type="button" onclick="toggleNavGroup('overview')"
@@ -151,13 +151,18 @@
           </button>
           <div data-nav-panel="admin" class="space-y-0.5">
             {% if request.user.role != 'FINANCE_OFFICER' %}
-              <a href="{% url 'hostels:posters' %}"
+              <a href="{% url 'hostels:posters' %}" hx-boost="false"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'posters' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
                 <i data-lucide="qr-code" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'posters' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
                 <span>QR Code Posters</span>
               </a>
             {% endif %}
             {% if request.user.can_manage_system %}
+              <a href="{% url 'hostels:staff_rbac' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'staff_rbac' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'staff_rbac' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Staff &amp; RBAC</span>
+              </a>
               <a href="{% url 'hostels:import_excel' %}"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'import_excel' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
                 <i data-lucide="upload" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'import_excel' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
@@ -168,7 +173,7 @@
                 <i data-lucide="settings" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'settings' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
                 <span>Hostel Settings</span>
               </a>
-              <a href="/admin/"
+              <a href="/admin/" hx-boost="false"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
                 <i data-lucide="shield" class="w-4 h-4 shrink-0 text-slate-400"></i>
                 <span>Database Admin</span>
@@ -185,7 +190,7 @@
           <span>Public Links</span>
           <i data-lucide="chevron-down" data-nav-chevron="public" class="w-3.5 h-3.5 transition-transform duration-200"></i>
         </button>
-        <div data-nav-panel="public" class="space-y-0.5">
+        <div data-nav-panel="public" class="space-y-0.5" hx-boost="false">
           <a href="{% url 'home' %}"
              class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
             <i data-lucide="globe" class="w-4 h-4 shrink-0 text-slate-400"></i>
@@ -217,7 +222,7 @@
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
     </div>
-    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-3 text-sm font-medium">
+    <nav hx-boost="true" class="flex-1 overflow-y-auto px-3 py-4 space-y-3 text-sm font-medium">
       <div class="space-y-1" data-nav-group="overview">
         <button type="button" onclick="toggleNavGroup('overview')"
                 class="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
@@ -281,9 +286,14 @@
           </button>
           <div data-nav-panel="admin" class="space-y-0.5">
             {% if request.user.role != 'FINANCE_OFFICER' %}
-              <a href="{% url 'hostels:posters' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="qr-code" class="w-4 h-4 text-slate-400"></i>QR Code Posters</a>
+              <a href="{% url 'hostels:posters' %}" hx-boost="false" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="qr-code" class="w-4 h-4 text-slate-400"></i>QR Code Posters</a>
             {% endif %}
             {% if request.user.can_manage_system %}
+              <a href="{% url 'hostels:staff_rbac' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'staff_rbac' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'staff_rbac' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Staff &amp; RBAC</span>
+              </a>
               <a href="{% url 'hostels:import_excel' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>Import Excel (.xlsx)</a>
               <a href="{% url 'hostels:settings' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>Hostel Settings</a>
               <a href="/admin/" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="shield" class="w-4 h-4 text-slate-400"></i>Database Admin</a>
@@ -298,7 +308,7 @@
           <span>Public Links</span>
           <i data-lucide="chevron-down" data-nav-chevron="public" class="w-3.5 h-3.5 transition-transform duration-200"></i>
         </button>
-        <div data-nav-panel="public" class="space-y-0.5">
+        <div data-nav-panel="public" class="space-y-0.5" hx-boost="false">
           <a href="{% url 'home' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"><i data-lucide="globe" class="w-4 h-4"></i>Public Website</a>
         </div>
       </div>
@@ -345,6 +355,7 @@
             {% elif request.resolver_match.url_name == 'messages' %}Messaging Portal
             {% elif request.resolver_match.url_name == 'my_activity' %}My Activity
             {% elif request.resolver_match.url_name == 'posters' %}QR Code Posters
+            {% elif request.resolver_match.url_name == 'staff_rbac' %}Staff Accounts &amp; RBAC
             {% elif request.resolver_match.url_name == 'import_excel' %}Import Excel
             {% elif request.resolver_match.url_name == 'settings' %}Hostel Settings
             {% else %}HostelFlow{% endif %}
@@ -508,7 +519,7 @@
   </div>
 
   <!-- Mobile Fixed Bottom Navigation (PWA Safe-Area & Dark Mode Ready) -->
-  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-30 pb-[env(safe-area-inset-bottom)] print:hidden">
+  <nav hx-boost="true" class="lg:hidden fixed bottom-0 inset-x-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-30 pb-[env(safe-area-inset-bottom)] print:hidden">
     <div class="grid grid-cols-5 h-16 items-center text-[11px] font-semibold">
       <a href="{% url 'dashboard' %}"
          class="flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'dashboard' %}text-teal-700{% else %}text-slate-500{% endif %}">

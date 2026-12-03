@@ -435,6 +435,10 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => showSettingsSection('all'));
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => showSettingsSection('all'));
+  } else {
+    showSettingsSection('all');
+  }
 </script>
 {% endblock %}

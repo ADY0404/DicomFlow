@@ -220,38 +220,49 @@
   {% endif %}
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>
-  document.addEventListener('DOMContentLoaded', () => {
-    const ctx = document.getElementById('hostelChart');
-    if (!ctx || typeof Chart === 'undefined') return;
-    const data = {{ chart_data_json|safe }};
-    new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: data.labels,
-        datasets: [
-          {
-            label: 'Expected (GH₵)',
-            data: data.expected,
-            backgroundColor: '#CBD5E1',
-            borderRadius: 4,
-          },
-          {
-            label: 'Collected (GH₵)',
-            data: data.paid,
-            backgroundColor: '#0F766E',
-            borderRadius: 4,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom' } },
-        scales: { y: { beginAtZero: true } },
-      },
-    });
-  });
+  (function () {
+    function renderHostelChart() {
+      const ctx = document.getElementById('hostelChart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const existing = Chart.getChart(ctx);
+      if (existing) existing.destroy();
+      const data = {{ chart_data_json|safe }};
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.labels,
+          datasets: [
+            {
+              label: 'Expected (GH₵)',
+              data: data.expected,
+              backgroundColor: '#94A3B8',
+              borderRadius: 4,
+            },
+            {
+              label: 'Collected (GH₵)',
+              data: data.paid,
+              backgroundColor: '#0F766E',
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: { y: { beginAtZero: true } },
+        },
+      });
+    }
+    if (window.Chart) {
+      renderHostelChart();
+    } else {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js';
+      s.onload = renderHostelChart;
+      document.head.appendChild(s);
+    }
+  })();
 </script>
 {% endblock %}

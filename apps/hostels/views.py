@@ -239,26 +239,129 @@ def bulk_create_rooms_view(request):
     return redirect("hostels:settings")
 
 
+def _rbac_redirect(request):
+    next_url = (request.POST.get("next") or "").strip()
+    if next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("hostels:settings")
+
+
+@capability_required("can_manage_system")
+def staff_rbac_view(request):
+    staff_users = list(User.objects.exclude(role=User.Role.TENANT).order_by("role", "full_name"))
+    group_configs = {cfg.role: cfg.permissions for cfg in RolePermissionConfig.objects.all()}
+
+    capability_details = [
+        {
+            "code": "can_view_overview",
+            "short": "Overview",
+            "title": "Overview & Residents",
+            "desc": "Access Dashboard KPIs, Rooms & Occupancy, Tenants list, and My Activity.",
+        },
+        {
+            "code": "can_manage_finance",
+            "short": "Finance",
+            "title": "Finance & P&L",
+            "desc": "Record & void payments, manage security deposits, record vendor expenses, and export statements.",
+        },
+        {
+            "code": "can_manage_comms",
+            "short": "Comms",
+            "title": "Communications",
+            "desc": "Publish/delete Notice Board announcements, send tenant emails & reminders, and handle reassigned tasks.",
+        },
+        {
+            "code": "can_manage_tenants",
+            "short": "Tenants",
+            "title": "Tenant Operations",
+            "desc": "Confirm registrations, edit tenant portal accounts, set lease dates, approve renewals, and log room inspections.",
+        },
+        {
+            "code": "can_manage_system",
+            "short": "System",
+            "title": "System Administration",
+            "desc": "Manage hostels, rooms, Excel imports, staff accounts, and group/individual RBAC policies.",
+        },
+    ]
+
+    for u in staff_users:
+        u.eff_perms = u.effective_permissions()
+        u.custom_map = u.custom_permissions if isinstance(u.custom_permissions, dict) else {}
+        u.override_count = len(u.custom_map)
+        u.perm_rows = []
+        for cap in capability_details:
+            code = cap["code"]
+            if code in u.custom_map:
+                source = "Override"
+                override_val = "allow" if u.custom_map[code] else "deny"
+            else:
+                source = "Group"
+                override_val = "inherit"
+            u.perm_rows.append({
+                "code": code,
+                "short": cap["short"],
+                "title": cap["title"],
+                "allowed": bool(u.eff_perms.get(code, False)),
+                "source": source,
+                "override_val": override_val,
+            })
+
+    managed_roles = [
+        (User.Role.FINANCE_OFFICER, "Finance Officer", "Handles rent, deposits, vendor expenses, and financial reporting."),
+        (User.Role.SECRETARY, "Secretary", "Handles resident communications, notices, emails, registrations, and renewals."),
+        (User.Role.SUPERVISOR, "Supervisor", "Monitors occupancy, maintenance tickets, and day-to-day hostel operations."),
+    ]
+    group_rbac_rows = []
+    for role_code, role_label, role_desc in managed_roles:
+        effective = dict(ROLE_DEFAULTS[role_code])
+        effective.update(group_configs.get(role_code, {}))
+        member_count = sum(1 for u in staff_users if u.role == role_code)
+        group_rbac_rows.append({
+            "code": role_code,
+            "label": role_label,
+            "desc": role_desc,
+            "member_count": member_count,
+            "perms": effective,
+        })
+
+    return render(
+        request,
+        "hostels/staff_rbac.html",
+        {
+            "staff_users": staff_users,
+            "total_staff": len(staff_users),
+            "active_staff": sum(1 for u in staff_users if u.is_active),
+            "inactive_staff": sum(1 for u in staff_users if not u.is_active),
+            "override_staff": sum(1 for u in staff_users if u.override_count > 0),
+            "primary_roles": User.PRIMARY_ROLES,
+            "capabilities": CAPABILITIES,
+            "capability_details": capability_details,
+            "group_rbac_rows": group_rbac_rows,
+        },
+    )
+
+
 @capability_required("can_manage_system")
 @require_POST
 def create_staff_view(request):
     full_name = request.POST.get("full_name", "").strip()
     username = request.POST.get("username", "").strip().lower()
     email = request.POST.get("email", "").strip().lower()
+    phone = request.POST.get("phone", "").strip()
     password = request.POST.get("password", "")
     role = request.POST.get("role", User.Role.SUPERVISOR)
 
     if not full_name or not email or len(password) < 8:
         messages.error(request, "Full name, valid email, and a password (min 8 characters) are required.")
-        return redirect("hostels:settings")
+        return _rbac_redirect(request)
 
     if User.objects.filter(email=email).exists():
         messages.error(request, f"An account with email '{email}' already exists.")
-        return redirect("hostels:settings")
+        return _rbac_redirect(request)
 
     if username and User.objects.filter(username__iexact=username).exists():
         messages.error(request, f"Username '{username}' is already taken.")
-        return redirect("hostels:settings")
+        return _rbac_redirect(request)
 
     valid_roles = {code for code, _ in User.PRIMARY_ROLES}
     if role not in valid_roles:
@@ -269,6 +372,7 @@ def create_staff_view(request):
         username=username or None,
         password=password,
         full_name=full_name,
+        phone_e164=phone,
         role=role,
         is_staff=(role == User.Role.ADMIN),
     )
@@ -276,7 +380,7 @@ def create_staff_view(request):
         request,
         f"Created {role.replace('_', ' ').title()} account for {full_name} (username: @{created.username}).",
     )
-    return redirect("hostels:settings")
+    return _rbac_redirect(request)
 
 
 @capability_required("can_manage_system")
@@ -285,15 +389,15 @@ def reset_staff_password_view(request, pk):
     staff = get_object_or_404(User, pk=pk)
     if staff.pk == request.user.pk:
         messages.error(request, "You cannot reset your own password from staff management.")
-        return redirect("hostels:settings")
+        return _rbac_redirect(request)
     new_password = request.POST.get("new_password", "")
     if len(new_password) < 8:
         messages.error(request, "New password must be at least 8 characters.")
-        return redirect("hostels:settings")
+        return _rbac_redirect(request)
     staff.set_password(new_password)
     staff.save(update_fields=["password"])
     messages.success(request, f"Password reset successfully for {staff.full_name}.")
-    return redirect("hostels:settings")
+    return _rbac_redirect(request)
 
 
 @capability_required("can_manage_system")
@@ -302,7 +406,7 @@ def save_group_rbac_view(request):
     role = request.POST.get("role", "").strip()
     if role not in (User.Role.FINANCE_OFFICER, User.Role.SECRETARY, User.Role.SUPERVISOR):
         messages.error(request, "Invalid role group.")
-        return redirect("hostels:settings")
+        return _rbac_redirect(request)
 
     perms = {cap: (request.POST.get(cap) == "on") for cap, _ in CAPABILITIES}
     RolePermissionConfig.objects.update_or_create(
@@ -310,7 +414,7 @@ def save_group_rbac_view(request):
         defaults={"permissions": perms},
     )
     messages.success(request, f"Updated group permissions for {role.replace('_', ' ').title()}.")
-    return redirect("hostels:settings")
+    return _rbac_redirect(request)
 
 
 @capability_required("can_manage_system")
@@ -334,7 +438,7 @@ def save_user_rbac_view(request, pk):
     staff.custom_permissions = overrides
     staff.save(update_fields=["role", "is_staff", "custom_permissions"])
     messages.success(request, f"Updated role and permissions for {staff.full_name}.")
-    return redirect("hostels:settings")
+    return _rbac_redirect(request)
 
 
 @capability_required("can_manage_system")
@@ -343,13 +447,13 @@ def toggle_staff_active_view(request, pk):
     staff = get_object_or_404(User, pk=pk)
     if staff.pk == request.user.pk:
         messages.error(request, "You cannot deactivate your own account.")
-        return redirect("hostels:settings")
+        return _rbac_redirect(request)
 
     staff.is_active = not staff.is_active
     staff.save(update_fields=["is_active"])
     state = "activated" if staff.is_active else "deactivated"
     messages.success(request, f"{staff.full_name} has been {state}.")
-    return redirect("hostels:settings")
+    return _rbac_redirect(request)
 
 
 @login_required
