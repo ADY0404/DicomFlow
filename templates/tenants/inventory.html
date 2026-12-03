@@ -1,0 +1,171 @@
+{% extends base_template %}
+{% block title %}Room Inventory Checklist | HostelFlow{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6 {% if is_owner_tenant %}px-4 py-6{% endif %}">
+  <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div>
+      {% if is_owner_tenant %}
+        <a href="{% url 'tenants:portal' %}" class="text-xs text-teal-700 font-semibold hover:underline">&larr; Back to Tenant Portal</a>
+      {% else %}
+        <a href="{% url 'tenants:detail' tenancy.pk %}" class="text-xs text-teal-700 font-semibold hover:underline">&larr; Back to {{ tenancy.full_name }}</a>
+      {% endif %}
+      <h1 class="font-display text-2xl font-bold text-slate-900 mt-1">Move-In &amp; Move-Out Room Inventory</h1>
+      <p class="text-xs text-slate-500 mt-0.5">{{ tenancy.full_name }} · {{ tenancy.room.hostel.name }} · Room {{ tenancy.room.room_number }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if is_staff_viewer %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="seed_defaults">
+          <button type="submit" class="hf-btn-secondary h-9 px-3 text-xs">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>
+            <span>Load Standard Room Items</span>
+          </button>
+        </form>
+      {% endif %}
+      <button type="button" onclick="window.print()" class="hf-btn-secondary h-9 px-3 text-xs">
+        <i data-lucide="printer" class="w-4 h-4"></i>
+        <span>Print Checklist</span>
+      </button>
+    </div>
+  </div>
+
+  {% if is_staff_viewer %}
+    <form method="post" enctype="multipart/form-data" class="hf-card p-5 space-y-4 print:hidden">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_item">
+      <h2 class="font-display font-bold text-sm text-slate-900">Add Inventory Item (Move-In Evidence)</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="lg:col-span-2">
+          <label class="hf-label">Item Name *</label>
+          <input type="text" name="item_name" required placeholder="e.g., Mattress, Study Desk, Room Keys" class="hf-input">
+        </div>
+        <div>
+          <label class="hf-label">Qty</label>
+          <input type="number" name="quantity" min="1" value="1" class="hf-input">
+        </div>
+        <div>
+          <label class="hf-label">Move-In Condition</label>
+          <select name="checkin_condition" class="hf-input">
+            {% for val, label in conditions %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="hf-label">Move-In Photo</label>
+          <input type="file" name="checkin_photo" accept="image/*" class="hf-input py-1.5 text-xs">
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <input type="text" name="checkin_notes" placeholder="Optional move-in condition notes..." class="hf-input flex-1 min-w-[200px]">
+        <button type="submit" class="hf-btn-primary h-10 px-4 text-xs">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Item</span>
+        </button>
+      </div>
+    </form>
+  {% endif %}
+
+  <div class="space-y-3">
+    {% for item in items %}
+      <div class="hf-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 class="font-display font-bold text-slate-900">{{ item.item_name }}</h3>
+            <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">Qty: {{ item.quantity }}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">In: {{ item.get_checkin_condition_display }}</span>
+            {% if item.checkout_condition %}
+              <span class="hf-badge {% if item.checkout_condition == 'DAMAGED' or item.checkout_condition == 'MISSING' %}bg-rose-50 text-rose-700 border-rose-200{% else %}bg-emerald-50 text-emerald-700 border-emerald-200{% endif %}">
+                Out: {{ item.get_checkout_condition_display }}
+              </span>
+            {% else %}
+              <span class="hf-badge bg-slate-50 text-slate-500 border-slate-200">Out: Pending</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div class="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <p class="font-bold uppercase tracking-wider text-[11px] text-slate-500">Move-In Condition</p>
+            <p class="text-slate-700">{{ item.checkin_notes|default:"No issues noted at check-in." }}</p>
+            {% if item.checkin_photo %}
+              <a href="{{ item.checkin_photo.url }}" target="_blank" rel="noopener" class="inline-block">
+                <img src="{{ item.checkin_photo.url }}" alt="{{ item.item_name }} check-in" class="h-28 w-40 object-cover rounded border border-slate-200">
+              </a>
+            {% endif %}
+          </div>
+          <div class="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <p class="font-bold uppercase tracking-wider text-[11px] text-slate-500">Move-Out Condition</p>
+            <p class="text-slate-700">{{ item.checkout_notes|default:"Not inspected for move-out yet." }}</p>
+            {% if item.checkout_photo %}
+              <a href="{{ item.checkout_photo.url }}" target="_blank" rel="noopener" class="inline-block">
+                <img src="{{ item.checkout_photo.url }}" alt="{{ item.item_name }} move-out" class="h-28 w-40 object-cover rounded border border-slate-200">
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if is_staff_viewer %}
+          <details class="pt-2 border-t border-slate-100 print:hidden">
+            <summary class="cursor-pointer text-xs font-semibold text-teal-700 hover:underline">Update Move-In / Move-Out Evidence</summary>
+            <form method="post" enctype="multipart/form-data" class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="update_item">
+              <input type="hidden" name="item_id" value="{{ item.pk }}">
+              <div>
+                <label class="hf-label">Move-In Condition</label>
+                <select name="checkin_condition" class="hf-input">
+                  {% for val, label in conditions %}
+                    <option value="{{ val }}" {% if item.checkin_condition == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div>
+                <label class="hf-label">Move-In Photo</label>
+                <input type="file" name="checkin_photo" accept="image/*" class="hf-input py-1.5 text-xs">
+              </div>
+              <div>
+                <label class="hf-label">Move-Out Condition</label>
+                <select name="checkout_condition" class="hf-input">
+                  <option value="">Pending</option>
+                  {% for val, label in conditions %}
+                    <option value="{{ val }}" {% if item.checkout_condition == val %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div>
+                <label class="hf-label">Move-Out Photo</label>
+                <input type="file" name="checkout_photo" accept="image/*" class="hf-input py-1.5 text-xs">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="hf-label">Move-In Notes</label>
+                <input type="text" name="checkin_notes" value="{{ item.checkin_notes }}" class="hf-input">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="hf-label">Move-Out Notes</label>
+                <input type="text" name="checkout_notes" value="{{ item.checkout_notes }}" class="hf-input">
+              </div>
+              <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2">
+                <button type="submit" class="hf-btn-primary h-9 px-4 text-xs">Save Evidence</button>
+              </div>
+            </form>
+            <form method="post" class="mt-2" onsubmit="return confirm('Delete this inventory item?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_item">
+              <input type="hidden" name="item_id" value="{{ item.pk }}">
+              <button type="submit" class="text-xs font-semibold text-rose-700 hover:underline">Remove Item</button>
+            </form>
+          </details>
+        {% endif %}
+      </div>
+    {% empty %}
+      <div class="hf-card p-10 text-center text-sm text-slate-500">
+        No room inventory items recorded yet.
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

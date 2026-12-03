@@ -125,7 +125,7 @@ class DepositTransaction(models.Model):
 
 
 class Expense(models.Model):
-    """Hostel operating expense for Net Profit tracking."""
+    """Hostel operating expense & vendor tracking for Net Operating Income."""
 
     class Category(models.TextChoices):
         ELECTRICITY = "ELECTRICITY", "Electricity (ECG)"
@@ -133,6 +133,8 @@ class Expense(models.Model):
         MAINTENANCE = "MAINTENANCE", "Repairs & Maintenance"
         CLEANING = "CLEANING", "Cleaning & Sanitation"
         STAFF = "STAFF", "Staff & Security"
+        INTERNET = "INTERNET", "Internet & Wi-Fi"
+        SUPPLIES = "SUPPLIES", "Hostel Supplies"
         OTHER = "OTHER", "Other"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -142,9 +144,24 @@ class Expense(models.Model):
         related_name="expenses",
     )
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.MAINTENANCE)
+    vendor_name = models.CharField(max_length=120, blank=True, default="")
+    vendor_phone = models.CharField(max_length=30, blank=True, default="")
     description = models.CharField(max_length=200)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
+    payment_method = models.CharField(
+        max_length=16,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.MOMO,
+    )
+    reference_no = models.CharField(max_length=80, blank=True, default="")
     expense_date = models.DateField(default=timezone.localdate, db_index=True)
+    maintenance_request = models.ForeignKey(
+        "tenants.MaintenanceRequest",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="expenses",
+    )
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -154,6 +171,9 @@ class Expense(models.Model):
 
     class Meta:
         ordering = ["-expense_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["hostel", "expense_date"], name="idx_expense_hostel_date"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=Q(amount__gt=0),

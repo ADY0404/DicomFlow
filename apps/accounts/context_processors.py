@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Q
 
 from apps.notifications.models import DirectMessage
@@ -6,37 +8,61 @@ from apps.tenants.models import MaintenanceRequest, RenewalDecision, SecretaryTa
 
 
 def topbar_notifications(request):
-    """Lightweight notification summary for the staff top navigation bar and unread messages for all users."""
+    """Cached, lightweight notification summary for topbar & unread badges (< 1ms on cache hit)."""
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated:
         return {}
 
-    unread_messages_count = DirectMessage.objects.filter(recipient=user, is_read=False).count()
+    vapid_public_key = getattr(settings, "VAPID_PUBLIC_KEY", "")
+    is_tenant = getattr(user, "is_tenant", False)
 
-    if getattr(user, "is_tenant", False):
-        return {"unread_messages_count": unread_messages_count}
+    unread_key = f"hf:unread:{user.pk}"
+    unread_messages_count = cache.get(unread_key)
+    if unread_messages_count is None:
+        unread_messages_count = DirectMessage.objects.filter(recipient=user, is_read=False).count()
+        cache.set(unread_key, unread_messages_count, 8)
 
-    unconfirmed_registrations = Tenancy.objects.filter(
-        status=Tenancy.Status.ACTIVE,
-        is_confirmed=False,
-    ).count()
-    pending_portal_payments = OnlinePaymentAttempt.objects.filter(
-        provider="PORTAL_SUBMISSION",
-        status=OnlinePaymentAttempt.Status.PENDING,
-    ).count()
-    open_maintenance = MaintenanceRequest.objects.filter(
-        status__in=[MaintenanceRequest.Status.OPEN, MaintenanceRequest.Status.IN_PROGRESS]
-    ).count()
-    pending_renewals = RenewalDecision.objects.filter(
-        status=RenewalDecision.Status.PENDING
-    ).count()
-    unset_leases = Tenancy.objects.filter(
-        status=Tenancy.Status.ACTIVE
-    ).filter(Q(start_date__isnull=True) | Q(end_date__isnull=True)).count()
+    if is_tenant:
+        return {
+            "unread_messages_count": unread_messages_count,
+            "vapid_public_key": vapid_public_key,
+        }
 
-    reassigned_tasks = 0
-    if user.can_manage_comms and user.role != "FINANCE_OFFICER":
-        reassigned_tasks = SecretaryTask.objects.filter(status=SecretaryTask.Status.OPEN).count()
+    staff_key = "hf:staff_alerts:v1"
+    staff_counts = cache.get(staff_key)
+    if staff_counts is None:
+        staff_counts = {
+            "unconfirmed_registrations": Tenancy.objects.filter(
+                status=Tenancy.Status.ACTIVE,
+                is_confirmed=False,
+            ).count(),
+            "pending_portal_payments": OnlinePaymentAttempt.objects.filter(
+                provider="PORTAL_SUBMISSION",
+                status=OnlinePaymentAttempt.Status.PENDING,
+            ).count(),
+            "open_maintenance": MaintenanceRequest.objects.filter(
+                status__in=[MaintenanceRequest.Status.OPEN, MaintenanceRequest.Status.IN_PROGRESS]
+            ).count(),
+            "pending_renewals": RenewalDecision.objects.filter(
+                status=RenewalDecision.Status.PENDING
+            ).count(),
+            "unset_leases": Tenancy.objects.filter(
+                status=Tenancy.Status.ACTIVE
+            ).filter(Q(start_date__isnull=True) | Q(end_date__isnull=True)).count(),
+            "reassigned_tasks": SecretaryTask.objects.filter(status=SecretaryTask.Status.OPEN).count(),
+        }
+        cache.set(staff_key, staff_counts, 10)
+
+    unconfirmed_registrations = staff_counts["unconfirmed_registrations"]
+    pending_portal_payments = staff_counts["pending_portal_payments"]
+    open_maintenance = staff_counts["open_maintenance"]
+    pending_renewals = staff_counts["pending_renewals"]
+    unset_leases = staff_counts["unset_leases"]
+    reassigned_tasks = (
+        staff_counts["reassigned_tasks"]
+        if (user.can_manage_comms and user.role != "FINANCE_OFFICER")
+        else 0
+    )
 
     items = []
     if reassigned_tasks:
@@ -92,4 +118,5 @@ def topbar_notifications(request):
         "unread_messages_count": unread_messages_count,
         "topbar_alert_count": reassigned_tasks + unconfirmed_registrations + pending_portal_payments + open_maintenance + pending_renewals + unset_leases,
         "topbar_alerts": items,
+        "vapid_public_key": vapid_public_key,
     }

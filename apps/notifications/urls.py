@@ -13,4 +13,6 @@ urlpatterns = [
     path("messages/<uuid:msg_pk>/react/", views.react_message_view, name="react_message"),
     path("messages/unread/<uuid:partner_pk>/", views.mark_thread_unread_view, name="mark_thread_unread"),
     path("notifications/poll/", views.notifications_poll_view, name="poll"),
+    path("notifications/push/subscribe/", views.push_subscribe_view, name="push_subscribe"),
+    path("notifications/push/unsubscribe/", views.push_unsubscribe_view, name="push_unsubscribe"),
 ]

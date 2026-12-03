@@ -153,25 +153,78 @@ def analytics_report_view(request):
     tenancies = list(tenancies_qs)
     rooms = list(rooms_qs)
 
-    # 6-month trend
-    months_series = []
+    # 6-month trend (3 grouped queries instead of 18 individual queries)
+    from datetime import date
+    from django.db.models.functions import TruncMonth
+
+    month_keys = []
     for offset in range(5, -1, -1):
         m = today.month - offset
         y = today.year
         while m <= 0:
             m += 12
             y -= 1
-        m_rent = pay_qs.filter(payment_date__year=y, payment_date__month=m).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
-        m_dep = dep_qs.filter(
-            tx_type=DepositTransaction.TxType.COLLECTED, tx_date__year=y, tx_date__month=m
-        ).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
-        m_exp = exp_qs.filter(expense_date__year=y, expense_date__month=m).aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+        month_keys.append((y, m))
+
+    start_y, start_m = month_keys[0]
+    cutoff_date = date(start_y, start_m, 1)
+
+    rent_by_month = {
+        (row["m"].year, row["m"].month): row["t"] or Decimal("0.00")
+        for row in pay_qs.filter(payment_date__gte=cutoff_date)
+        .annotate(m=TruncMonth("payment_date"))
+        .values("m")
+        .annotate(t=Sum("amount"))
+        if row["m"]
+    }
+    dep_by_month = {
+        (row["m"].year, row["m"].month): row["t"] or Decimal("0.00")
+        for row in dep_qs.filter(
+            tx_type=DepositTransaction.TxType.COLLECTED,
+            tx_date__gte=cutoff_date,
+        )
+        .annotate(m=TruncMonth("tx_date"))
+        .values("m")
+        .annotate(t=Sum("amount"))
+        if row["m"]
+    }
+    exp_by_month = {
+        (row["m"].year, row["m"].month): row["t"] or Decimal("0.00")
+        for row in exp_qs.filter(expense_date__gte=cutoff_date)
+        .annotate(m=TruncMonth("expense_date"))
+        .values("m")
+        .annotate(t=Sum("amount"))
+        if row["m"]
+    }
+
+    months_series = []
+    for y, m in month_keys:
+        m_rent = rent_by_month.get((y, m), Decimal("0.00"))
+        m_dep = dep_by_month.get((y, m), Decimal("0.00"))
+        m_exp = exp_by_month.get((y, m), Decimal("0.00"))
         months_series.append({
             "label": f"{month_abbr[m]} {y}",
             "inflow": float(m_rent + m_dep),
             "expenses": float(m_exp),
             "net": float(m_rent + m_dep - m_exp),
         })
+
+    # Expense breakdown by category & top vendors (True P&L)
+    cat_labels = dict(Expense.Category.choices)
+    expense_cat_rows = [
+        {
+            "label": cat_labels.get(row["category"], row["category"]),
+            "total": row["t"] or Decimal("0.00"),
+        }
+        for row in exp_qs.values("category").annotate(t=Sum("amount")).order_by("-t")
+    ]
+    top_vendors = [
+        {
+            "name": row["vendor_name"],
+            "total": row["t"] or Decimal("0.00"),
+        }
+        for row in exp_qs.exclude(vendor_name="").values("vendor_name").annotate(t=Sum("amount")).order_by("-t")[:6]
+    ]
 
     # Payment method mix
     method_map = {
@@ -217,6 +270,11 @@ def analytics_report_view(request):
             "net": collected - expenses_h,
         })
 
+    total_collected = sum((r["collected"] for r in hostel_rows), Decimal("0.00"))
+    total_expenses = sum((r["expenses"] for r in hostel_rows), Decimal("0.00"))
+    net_operating_income = total_collected - total_expenses
+    profit_margin = round((net_operating_income / total_collected) * 100, 1) if total_collected > 0 else Decimal("0.0")
+
     return render(
         request,
         "payments/analytics.html",
@@ -236,7 +294,11 @@ def analytics_report_view(request):
             "damage_owed": damage_owed,
             "total_receivables": total_receivables,
             "hostel_rows": hostel_rows,
-            "total_collected": sum((r["collected"] for r in hostel_rows), Decimal("0.00")),
-            "total_expenses": sum((r["expenses"] for r in hostel_rows), Decimal("0.00")),
+            "total_collected": total_collected,
+            "total_expenses": total_expenses,
+            "net_operating_income": net_operating_income,
+            "profit_margin": profit_margin,
+            "expense_cat_rows": expense_cat_rows,
+            "top_vendors": top_vendors,
         },
     )

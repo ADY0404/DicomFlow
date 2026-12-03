@@ -274,6 +274,18 @@ def messaging_portal_view(request):
             recipient=recipient,
             body=body,
         )
+        from django.core.cache import cache
+        from apps.notifications.models import SystemEvent, publish_event
+        cache.delete(f"hf:unread:{recipient.pk}")
+        publish_event(
+            "MESSAGE",
+            f"New message from {request.user.full_name}",
+            audience=SystemEvent.Audience.TENANT if getattr(recipient, "is_tenant", False) else SystemEvent.Audience.STAFF,
+            target_user=recipient,
+            actor=request.user,
+            url=f"/messages/?with={request.user.pk}",
+            send_push=True,
+        )
         log_activity(
             request.user,
             f"Sent message to {recipient.full_name}",
@@ -324,6 +336,8 @@ def messaging_portal_view(request):
             DirectMessage.objects.filter(
                 sender=active_partner, recipient=request.user, is_read=False
             ).update(is_read=True)
+            from django.core.cache import cache
+            cache.delete(f"hf:unread:{request.user.pk}")
             if active_partner.id in conv_map:
                 conv_map[active_partner.id]["unread"] = 0
                 unread_chats_count = sum(1 for c in all_conversations if c["unread"] > 0)
@@ -406,17 +420,128 @@ def mark_thread_unread_view(request, partner_pk):
     if latest_incoming:
         latest_incoming.is_read = False
         latest_incoming.save(update_fields=["is_read"])
+        from django.core.cache import cache
+        cache.delete(f"hf:unread:{request.user.pk}")
         messages.info(request, "Conversation marked as unread.")
     return redirect(f"{reverse('notifications:messages')}?unselected=1")
 
 
 @login_required
 def notifications_poll_view(request):
-    """Lightweight JSON polling endpoint for live unread message counts, alerts, and PWA sound chimes."""
+    """Lightweight JSON polling endpoint for live unread counts, alerts, and role-scoped updates."""
     from apps.accounts.context_processors import topbar_notifications
+    from apps.notifications.models import SystemEvent
 
     data = topbar_notifications(request)
+    user = request.user
+
+    # Role-scoped latest SystemEvent so everyone sees relevant updates in real time
+    ev_qs = SystemEvent.objects.exclude(actor=user)
+    if getattr(user, "is_tenant", False):
+        active_hostel_ids = list(
+            Tenancy.objects.active()
+            .filter(Q(user=user) | Q(email__iexact=user.email))
+            .values_list("room__hostel_id", flat=True)
+        )
+        ev_qs = ev_qs.filter(
+            Q(target_user=user)
+            | (
+                Q(audience__in=[SystemEvent.Audience.ALL, SystemEvent.Audience.TENANT])
+                & (Q(hostel__isnull=True) | Q(hostel_id__in=active_hostel_ids))
+            )
+        )
+    elif user.role == User.Role.FINANCE_OFFICER:
+        ev_qs = ev_qs.filter(
+            Q(target_user=user)
+            | Q(audience__in=[SystemEvent.Audience.ALL, SystemEvent.Audience.STAFF, SystemEvent.Audience.FINANCE])
+        )
+    elif user.role == User.Role.SECRETARY:
+        ev_qs = ev_qs.filter(
+            Q(target_user=user)
+            | Q(audience__in=[SystemEvent.Audience.ALL, SystemEvent.Audience.STAFF, SystemEvent.Audience.SECRETARY])
+        )
+    elif user.role == User.Role.OWNER:
+        ev_qs = ev_qs.filter(
+            Q(target_user=user)
+            | Q(audience__in=[
+                SystemEvent.Audience.ALL,
+                SystemEvent.Audience.STAFF,
+                SystemEvent.Audience.FINANCE,
+                SystemEvent.Audience.SECRETARY,
+                SystemEvent.Audience.ADMIN,
+            ])
+        )
+    else:
+        ev_qs = ev_qs.filter(
+            Q(target_user=user)
+            | Q(audience__in=[SystemEvent.Audience.ALL, SystemEvent.Audience.STAFF])
+        )
+
+    latest = ev_qs.order_by("-created_at").first()
+    latest_event = None
+    if latest:
+        latest_event = {
+            "id": str(latest.pk),
+            "type": latest.event_type,
+            "title": latest.title,
+            "url": latest.url or ("/portal/" if getattr(user, "is_tenant", False) else "/dashboard/"),
+            "ts": int(latest.created_at.timestamp()),
+        }
+
     return JsonResponse({
         "unread_messages": data.get("unread_messages_count", 0),
         "alerts": data.get("topbar_alert_count", 0),
+        "latest_event": latest_event,
     })
+
+
+@login_required
+@require_POST
+def push_subscribe_view(request):
+    """Save a Web Push (VAPID) subscription for the current user's browser/PWA."""
+    import json
+    from apps.notifications.models import PushSubscription
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        endpoint = (payload.get("endpoint") or "").strip()
+        keys = payload.get("keys") or {}
+        p256dh = (keys.get("p256dh") or "").strip()
+        auth = (keys.get("auth") or "").strip()
+    except Exception:
+        return JsonResponse({"ok": False, "error": "Invalid JSON payload"}, status=400)
+
+    if not endpoint or not p256dh or not auth:
+        return JsonResponse({"ok": False, "error": "Missing subscription keys"}, status=400)
+
+    PushSubscription.objects.update_or_create(
+        endpoint=endpoint,
+        defaults={
+            "user": request.user,
+            "p256dh": p256dh[:255],
+            "auth": auth[:255],
+            "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:255],
+            "is_active": True,
+        },
+    )
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def push_unsubscribe_view(request):
+    """Deactivate a Web Push subscription for the current user."""
+    import json
+    from apps.notifications.models import PushSubscription
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        endpoint = (payload.get("endpoint") or "").strip()
+    except Exception:
+        endpoint = ""
+
+    qs = PushSubscription.objects.filter(user=request.user)
+    if endpoint:
+        qs = qs.filter(endpoint=endpoint)
+    qs.update(is_active=False)
+    return JsonResponse({"ok": True})

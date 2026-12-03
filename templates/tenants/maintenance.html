@@ -1,20 +1,27 @@
 {% extends "app_base.html" %}
-{% block title %}Maintenance Requests | HostelFlow{% endblock %}
+{% load humanize %}
+{% block title %}Maintenance &amp; SLA Tickets | HostelFlow{% endblock %}
 {% block content %}
 <div class="space-y-5">
   <div>
-    <h1 class="font-display text-2xl font-bold text-slate-900">Maintenance and Repair Requests</h1>
-    <p class="text-xs text-slate-500 mt-0.5">Track and resolve room issues submitted by tenants through the Tenant Portal</p>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Maintenance &amp; SLA Tickets</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Track priorities, SLA deadlines, technician assignments, repair costs, and tenant confirmations</p>
   </div>
 
   <form method="get" class="hf-card p-4 flex flex-wrap gap-3">
-    <select name="status" onchange="this.form.submit()" class="hf-input sm:w-52">
+    <select name="status" onchange="this.form.submit()" class="hf-input sm:w-44">
       <option value="all">All Statuses</option>
       {% for val, label in statuses %}
         <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <select name="hostel" onchange="this.form.submit()" class="hf-input sm:w-52">
+    <select name="priority" onchange="this.form.submit()" class="hf-input sm:w-44">
+      <option value="all">All Priorities</option>
+      {% for val, label in priorities %}
+        <option value="{{ val }}" {% if priority_filter == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="hostel" onchange="this.form.submit()" class="hf-input sm:w-48">
       <option value="">All Hostels</option>
       {% for h in hostels %}
         <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
@@ -24,16 +31,31 @@
 
   <div class="space-y-4">
     {% for tk in tickets %}
-      <div class="hf-card p-5 space-y-4">
+      <div class="hf-card p-5 space-y-4 {% if tk.is_sla_breached %}border-rose-300{% endif %}">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 class="font-display font-bold text-slate-900 text-base">{{ tk.title }}</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-display font-bold text-slate-900 text-base">{{ tk.title }}</h2>
+              {% if tk.is_sla_breached %}
+                <span class="hf-badge bg-rose-50 text-rose-700 border-rose-200">SLA Overdue</span>
+              {% elif tk.sla_due_at and tk.status != 'RESOLVED' %}
+                <span class="hf-badge bg-slate-50 text-slate-600 border-slate-200">SLA Due {{ tk.sla_due_at|date:"d M, H:i" }}</span>
+              {% endif %}
+              {% if tk.tenant_confirmed_at %}
+                <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">Confirmed by Tenant</span>
+              {% endif %}
+            </div>
             <p class="text-xs text-slate-500 mt-0.5">
-              {{ tk.tenancy.full_name }} · {{ tk.tenancy.room.hostel.name }} · Room {{ tk.tenancy.room.room_number }} · {{ tk.created_at|date:"d M Y" }}
+              {{ tk.tenancy.full_name }} · {{ tk.tenancy.room.hostel.name }} · Room {{ tk.tenancy.room.room_number }} · Opened {{ tk.created_at|date:"d M Y, H:i" }}
             </p>
           </div>
-          <div class="flex gap-1.5">
-            <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ tk.get_priority_display }}</span>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="hf-badge
+              {% if tk.priority == 'URGENT' %}bg-rose-50 text-rose-700 border-rose-200
+              {% elif tk.priority == 'HIGH' %}bg-amber-50 text-amber-800 border-amber-200
+              {% else %}bg-slate-100 text-slate-700 border-slate-200{% endif %}">
+              {{ tk.get_priority_display }}
+            </span>
             <span class="hf-badge
               {% if tk.status == 'RESOLVED' %}bg-emerald-50 text-emerald-800 border-emerald-200
               {% elif tk.status == 'IN_PROGRESS' %}bg-amber-50 text-amber-800 border-amber-200
@@ -43,10 +65,31 @@
           </div>
         </div>
 
-        <p class="text-sm text-slate-700 leading-relaxed">{{ tk.description }}</p>
+        <div class="flex flex-wrap gap-4 items-start">
+          <div class="flex-1 min-w-[220px] space-y-2">
+            <p class="text-sm text-slate-700 leading-relaxed">{{ tk.description }}</p>
+            {% if tk.assigned_technician %}
+              <p class="text-xs text-slate-600">
+                <span class="font-semibold text-slate-800">Technician:</span> {{ tk.assigned_technician }}
+                {% if tk.technician_phone %} ({{ tk.technician_phone }}){% endif %}
+                {% if tk.repair_cost > 0 %} · <span class="font-semibold text-slate-800">Cost:</span> GH₵ {{ tk.repair_cost|floatformat:2|intcomma }}{% endif %}
+              </p>
+            {% endif %}
+            {% if tk.tenant_feedback %}
+              <p class="text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded px-2.5 py-1.5">
+                <strong>Tenant Feedback:</strong> {{ tk.tenant_feedback }}
+              </p>
+            {% endif %}
+          </div>
+          {% if tk.photo %}
+            <a href="{{ tk.photo.url }}" target="_blank" rel="noopener" class="shrink-0">
+              <img src="{{ tk.photo.url }}" alt="Issue photo" class="h-24 w-32 object-cover rounded-md border border-slate-200">
+            </a>
+          {% endif %}
+        </div>
 
         <form method="post" action="{% url 'tenants:maintenance_update' tk.pk %}"
-              class="pt-4 border-t border-slate-100 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+              class="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
           {% csrf_token %}
           <div>
             <label class="hf-label">Status</label>
@@ -56,12 +99,38 @@
               {% endfor %}
             </select>
           </div>
-          <div class="sm:col-span-1 lg:col-span-2">
-            <label class="hf-label">Resolution Note</label>
-            <input type="text" name="resolution_notes" value="{{ tk.resolution_notes }}" placeholder="Add update or resolution note..." class="hf-input">
+          <div>
+            <label class="hf-label">Priority</label>
+            <select name="priority" class="hf-input">
+              {% for val, label in priorities %}
+                <option value="{{ val }}" {% if tk.priority == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="hf-label">Technician / Vendor</label>
+            <input type="text" name="assigned_technician" value="{{ tk.assigned_technician }}" placeholder="e.g., Kwame Electricals" class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Tech Phone</label>
+            <input type="text" name="technician_phone" value="{{ tk.technician_phone }}" placeholder="024..." class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Repair Cost (GH₵)</label>
+            <input type="number" step="0.01" min="0" name="repair_cost" value="{{ tk.repair_cost }}" class="hf-input">
           </div>
           <div>
             <button type="submit" class="hf-btn-dark w-full">Update Ticket</button>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="hf-label">Resolution Note</label>
+            <input type="text" name="resolution_notes" value="{{ tk.resolution_notes }}" placeholder="Add update or resolution note..." class="hf-input">
+          </div>
+          <div class="sm:col-span-2 flex items-center">
+            <label class="flex items-center gap-2 text-xs text-slate-700">
+              <input type="checkbox" name="log_as_expense" class="accent-teal-700">
+              <span>Record repair cost in Hostel Expenses (P&amp;L)</span>
+            </label>
           </div>
         </form>
       </div>

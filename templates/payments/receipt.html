@@ -49,10 +49,16 @@
       </div>
     </div>
 
-    <div class="pt-3 flex gap-2 print:hidden">
+    <div class="pt-3 flex flex-wrap gap-2 print:hidden">
       <button onclick="window.print()" class="flex-1 rounded-lg bg-slate-900 text-white py-2.5 text-xs font-semibold">
         Print / Save PDF
       </button>
+      {% if wa_receipt_url and not payment.is_voided %}
+        <a href="{{ wa_receipt_url }}" target="_blank" rel="noopener"
+           class="flex-1 text-center rounded-lg bg-[#25D366] hover:bg-[#1fb85a] text-white py-2.5 text-xs font-semibold">
+          WhatsApp Receipt
+        </a>
+      {% endif %}
       <a href="{% url 'payments:create' %}" class="flex-1 text-center rounded-lg border border-teal-600 text-teal-700 py-2.5 text-xs font-semibold">
         Record Another
       </a>

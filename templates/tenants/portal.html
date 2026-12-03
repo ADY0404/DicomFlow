@@ -12,6 +12,18 @@
         <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">HostelFlow</span>
       </a>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {% if tenancy %}
+          <a href="{% url 'tenants:lease_agreement' tenancy.pk %}"
+             class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
+            <i data-lucide="file-signature" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">Lease</span>
+          </a>
+          <a href="{% url 'tenants:inventory' tenancy.pk %}"
+             class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
+            <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">Inventory</span>
+          </a>
+        {% endif %}
         <a href="{% url 'notifications:messages' %}"
            class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
@@ -483,7 +495,7 @@
       <div id="tab-panel-issue" class="portal-tab-panel hidden space-y-5">
         <section class="hf-card p-5 space-y-4">
           <h2 class="font-display font-bold text-slate-900 text-base border-b border-slate-100 pb-2">Report a Room Maintenance Issue</h2>
-          <form method="post" class="space-y-4">
+          <form method="post" enctype="multipart/form-data" class="space-y-4">
             {% csrf_token %}
             <input type="hidden" name="action" value="create_ticket">
             <div class="grid sm:grid-cols-3 gap-3">
@@ -504,21 +516,47 @@
               <label class="hf-label">Details *</label>
               <textarea name="description" rows="3" required placeholder="Describe what needs repair..." class="hf-input h-auto py-2.5"></textarea>
             </div>
+            <div>
+              <label class="hf-label">Attach Photo (Optional)</label>
+              <input type="file" name="photo" accept="image/*" class="hf-input py-1.5 text-xs">
+            </div>
             <button type="submit" class="hf-btn-dark">Submit Maintenance Ticket</button>
           </form>
 
           {% if tickets %}
-            <div class="pt-4 border-t border-slate-100 space-y-2">
+            <div class="pt-4 border-t border-slate-100 space-y-2.5">
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Recent Tickets</h3>
               {% for tk in tickets %}
-                <div class="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
-                  <div class="flex justify-between gap-2">
+                <div class="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm space-y-2">
+                  <div class="flex flex-wrap justify-between gap-2">
                     <span class="font-semibold text-slate-900">{{ tk.title }}</span>
-                    <span class="text-xs font-semibold text-teal-700">{{ tk.get_status_display }}</span>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">{{ tk.get_priority_display }}</span>
+                      <span class="text-xs font-semibold text-teal-700">{{ tk.get_status_display }}</span>
+                    </div>
                   </div>
-                  <p class="text-xs text-slate-600 mt-1">{{ tk.description }}</p>
+                  <p class="text-xs text-slate-600">{{ tk.description }}</p>
+                  {% if tk.photo %}
+                    <a href="{{ tk.photo.url }}" target="_blank" rel="noopener" class="inline-block">
+                      <img src="{{ tk.photo.url }}" alt="Ticket photo" class="h-20 w-28 object-cover rounded border border-slate-200">
+                    </a>
+                  {% endif %}
+                  {% if tk.assigned_technician %}
+                    <p class="text-xs text-slate-600">Assigned Technician: <strong>{{ tk.assigned_technician }}</strong></p>
+                  {% endif %}
                   {% if tk.resolution_notes %}
-                    <p class="text-xs text-emerald-700 mt-1">Management note: {{ tk.resolution_notes }}</p>
+                    <p class="text-xs text-emerald-700">Management note: {{ tk.resolution_notes }}</p>
+                  {% endif %}
+                  {% if tk.status == 'RESOLVED' and not tk.tenant_confirmed_at %}
+                    <form method="post" class="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="confirm_ticket">
+                      <input type="hidden" name="ticket_id" value="{{ tk.pk }}">
+                      <input type="text" name="tenant_feedback" placeholder="Optional feedback on the repair..." class="hf-input h-8 text-xs flex-1 min-w-[160px]">
+                      <button type="submit" class="hf-btn-primary h-8 px-3 text-xs">Confirm Fixed</button>
+                    </form>
+                  {% elif tk.tenant_confirmed_at %}
+                    <p class="text-[11px] font-semibold text-teal-700">Confirmed fixed on {{ tk.tenant_confirmed_at|date:"d M Y" }}</p>
                   {% endif %}
                 </div>
               {% endfor %}

@@ -57,6 +57,14 @@
           </a>
         {% endif %}
       {% endif %}
+      <a href="{% url 'tenants:lease_agreement' tenancy.pk %}" class="hf-btn-secondary">
+        <i data-lucide="file-signature" class="w-4 h-4"></i>
+        <span>Digital Lease</span>
+      </a>
+      <a href="{% url 'tenants:inventory' tenancy.pk %}" class="hf-btn-secondary">
+        <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+        <span>Room Inventory</span>
+      </a>
       <a href="{% url 'payments:create' %}?tenancy={{ tenancy.pk }}" class="hf-btn-primary">
         <i data-lucide="plus" class="w-4 h-4"></i>
         <span>Record Payment</span>

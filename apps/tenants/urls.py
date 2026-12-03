@@ -1,7 +1,7 @@
 from django.urls import path
 
 from apps.accounts.views import TenantLoginView
-from . import views
+from . import inventory, leases, views
 
 app_name = "tenants"
 
@@ -22,6 +22,8 @@ urlpatterns = [
     path("tenant-accounts/<uuid:pk>/reset-password/", views.reset_tenant_password_view, name="reset_tenant_password"),
     path("tenant-accounts/<uuid:pk>/toggle/", views.toggle_tenant_account_view, name="toggle_tenant_account"),
     path("tenants/<uuid:pk>/", views.tenant_detail_view, name="detail"),
+    path("tenants/<uuid:pk>/lease/", leases.lease_agreement_view, name="lease_agreement"),
+    path("tenants/<uuid:pk>/inventory/", inventory.room_inventory_view, name="inventory"),
     path("tenants/<uuid:pk>/send-reminder/", views.send_email_reminder_view, name="send_email_reminder"),
     path("tenants/<uuid:pk>/reassign-secretary/", views.reassign_to_secretary_view, name="reassign_secretary"),
     path("secretary-tasks/<uuid:task_pk>/complete/", views.complete_secretary_task_view, name="complete_secretary_task"),

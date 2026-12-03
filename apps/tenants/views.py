@@ -738,14 +738,49 @@ def tenant_portal_view(request):
             title = request.POST.get("title", "").strip()
             description = request.POST.get("description", "").strip()
             priority = request.POST.get("priority", MaintenanceRequest.Priority.MEDIUM)
+            photo = request.FILES.get("photo")
             if title and description:
-                MaintenanceRequest.objects.create(
+                tk = MaintenanceRequest.objects.create(
                     tenancy=tenancy,
                     title=title,
                     description=description,
                     priority=priority,
+                    photo=photo,
+                )
+                from apps.notifications.models import SystemEvent, publish_event
+                publish_event(
+                    "MAINTENANCE",
+                    f"New {tk.get_priority_display()} maintenance ticket: {tk.title} ({tenancy.room.room_number})",
+                    audience=SystemEvent.Audience.STAFF,
+                    hostel=tenancy.room.hostel,
+                    actor=request.user,
+                    url="/maintenance/",
+                    send_push=True,
                 )
                 ticket_success = "Your maintenance request has been submitted to management."
+
+        elif action == "confirm_ticket":
+            ticket_id = request.POST.get("ticket_id")
+            feedback = request.POST.get("tenant_feedback", "").strip()[:255]
+            tk = MaintenanceRequest.objects.filter(
+                pk=ticket_id,
+                tenancy=tenancy,
+                status=MaintenanceRequest.Status.RESOLVED,
+            ).first()
+            if tk:
+                tk.tenant_confirmed_at = timezone.now()
+                tk.tenant_feedback = feedback
+                tk.save(update_fields=["tenant_confirmed_at", "tenant_feedback"])
+                from apps.notifications.models import SystemEvent, publish_event
+                publish_event(
+                    "MAINTENANCE",
+                    f"{tenancy.full_name} confirmed repair: {tk.title}",
+                    audience=SystemEvent.Audience.STAFF,
+                    hostel=tenancy.room.hostel,
+                    actor=request.user,
+                    url="/maintenance/",
+                )
+                ticket_success = f"Confirmed repair for '{tk.title}'. Thank you for your feedback!"
 
         elif action == "renewal_stay":
             if not can_choose_renewal:
@@ -1004,10 +1039,11 @@ def process_renewal_decision_view(request, pk):
 @login_required
 def maintenance_list_view(request):
     status_filter = request.GET.get("status", "all")
+    priority_filter = request.GET.get("priority", "all")
     hostel_id = request.GET.get("hostel", "")
 
     qs = MaintenanceRequest.objects.select_related(
-        "tenancy", "tenancy__room", "tenancy__room__hostel"
+        "tenancy", "tenancy__room", "tenancy__room__hostel", "tenancy__user"
     )
     if status_filter in (
         MaintenanceRequest.Status.OPEN,
@@ -1015,6 +1051,13 @@ def maintenance_list_view(request):
         MaintenanceRequest.Status.RESOLVED,
     ):
         qs = qs.filter(status=status_filter)
+    if priority_filter in (
+        MaintenanceRequest.Priority.LOW,
+        MaintenanceRequest.Priority.MEDIUM,
+        MaintenanceRequest.Priority.HIGH,
+        MaintenanceRequest.Priority.URGENT,
+    ):
+        qs = qs.filter(priority=priority_filter)
     if hostel_id:
         qs = qs.filter(tenancy__room__hostel_id=hostel_id)
 
@@ -1025,8 +1068,10 @@ def maintenance_list_view(request):
             "tickets": qs,
             "hostels": Hostel.objects.filter(is_active=True),
             "status_filter": status_filter,
+            "priority_filter": priority_filter,
             "selected_hostel_id": hostel_id,
             "statuses": MaintenanceRequest.Status.choices,
+            "priorities": MaintenanceRequest.Priority.choices,
         },
     )
 
@@ -1034,18 +1079,62 @@ def maintenance_list_view(request):
 @login_required
 @require_POST
 def maintenance_update_view(request, pk):
-    ticket = get_object_or_404(MaintenanceRequest, pk=pk)
+    ticket = get_object_or_404(
+        MaintenanceRequest.objects.select_related("tenancy", "tenancy__room", "tenancy__room__hostel", "tenancy__user"),
+        pk=pk,
+    )
     new_status = request.POST.get("status", ticket.status)
+    new_priority = request.POST.get("priority", ticket.priority)
     notes = request.POST.get("resolution_notes", "").strip()
+    technician = request.POST.get("assigned_technician", "").strip()[:120]
+    tech_phone = request.POST.get("technician_phone", "").strip()[:30]
+    log_as_expense = request.POST.get("log_as_expense") == "on"
+    try:
+        repair_cost = max(Decimal("0.00"), Decimal(request.POST.get("repair_cost", "0") or "0"))
+    except Exception:
+        repair_cost = ticket.repair_cost
+
     if new_status in (
         MaintenanceRequest.Status.OPEN,
         MaintenanceRequest.Status.IN_PROGRESS,
         MaintenanceRequest.Status.RESOLVED,
     ):
         ticket.status = new_status
+        if new_priority in dict(MaintenanceRequest.Priority.choices):
+            ticket.priority = new_priority
+        ticket.assigned_technician = technician
+        ticket.technician_phone = tech_phone
+        ticket.repair_cost = repair_cost
         ticket.resolution_notes = notes
         ticket.resolved_at = timezone.now() if new_status == MaintenanceRequest.Status.RESOLVED else None
-        ticket.save(update_fields=["status", "resolution_notes", "resolved_at"])
+        ticket.save()
+
+        if log_as_expense and repair_cost > 0:
+            from apps.payments.models import Expense
+            Expense.objects.update_or_create(
+                maintenance_request=ticket,
+                defaults={
+                    "hostel": ticket.tenancy.room.hostel,
+                    "category": Expense.Category.MAINTENANCE,
+                    "vendor_name": technician or "Maintenance Technician",
+                    "vendor_phone": tech_phone,
+                    "description": f"Repair: {ticket.title} (Room {ticket.tenancy.room.room_number})",
+                    "amount": repair_cost,
+                    "recorded_by": request.user,
+                },
+            )
+
+        from apps.notifications.models import SystemEvent, publish_event
+        publish_event(
+            "MAINTENANCE",
+            f"Maintenance ticket '{ticket.title}' is now {ticket.get_status_display()}",
+            audience=SystemEvent.Audience.TENANT,
+            hostel=ticket.tenancy.room.hostel,
+            target_user=ticket.tenancy.user,
+            actor=request.user,
+            url="/portal/?tab=issue",
+            send_push=True,
+        )
         messages.success(request, f"Updated ticket '{ticket.title}' to {ticket.get_status_display()}.")
     return redirect("tenants:maintenance_list")
 

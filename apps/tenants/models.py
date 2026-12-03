@@ -218,6 +218,14 @@ class MaintenanceRequest(models.Model):
         LOW = "LOW", "Low"
         MEDIUM = "MEDIUM", "Medium"
         HIGH = "HIGH", "High"
+        URGENT = "URGENT", "Urgent"
+
+    SLA_HOURS = {
+        "URGENT": 6,
+        "HIGH": 24,
+        "MEDIUM": 48,
+        "LOW": 96,
+    }
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenancy = models.ForeignKey(
@@ -229,15 +237,130 @@ class MaintenanceRequest(models.Model):
     description = models.TextField()
     priority = models.CharField(max_length=12, choices=Priority.choices, default=Priority.MEDIUM)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True)
+    photo = models.ImageField(upload_to="maintenance/photos/", blank=True, null=True)
+    sla_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    assigned_technician = models.CharField(max_length=120, blank=True, default="")
+    technician_phone = models.CharField(max_length=30, blank=True, default="")
+    repair_cost = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
     resolution_notes = models.TextField(blank=True, default="")
+    tenant_confirmed_at = models.DateTimeField(null=True, blank=True)
+    tenant_feedback = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "priority"], name="idx_maint_status_prio"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.sla_due_at:
+            from datetime import timedelta
+            hours = self.SLA_HOURS.get(self.priority, 48)
+            base_time = self.created_at or timezone.now()
+            self.sla_due_at = base_time + timedelta(hours=hours)
+        super().save(*args, **kwargs)
+
+    @property
+    def is_sla_breached(self) -> bool:
+        if self.status == self.Status.RESOLVED or not self.sla_due_at:
+            return False
+        return timezone.now() > self.sla_due_at
 
     def __str__(self):
         return f"{self.title} ({self.tenancy.room})"
+
+
+class LeaseAgreement(models.Model):
+    """Digital tenancy agreement with tenant e-signature capture."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Awaiting Signature"
+        SIGNED = "SIGNED", "Signed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.OneToOneField(
+        Tenancy,
+        on_delete=models.CASCADE,
+        related_name="lease_agreement",
+    )
+    terms_text = models.TextField()
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    signer_name = models.CharField(max_length=150, blank=True, default="")
+    signature_data = models.TextField(blank=True, default="")
+    signed_at = models.DateTimeField(null=True, blank=True)
+    signed_ip = models.GenericIPAddressField(null=True, blank=True)
+    signed_user_agent = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_leases",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"Lease Agreement ({self.tenancy.full_name} - {self.get_status_display()})"
+
+
+class RoomInventoryItem(models.Model):
+    """Photo-backed Move-In / Move-Out room inventory checklist item."""
+
+    class Condition(models.TextChoices):
+        GOOD = "GOOD", "Good"
+        FAIR = "FAIR", "Fair / Wear"
+        DAMAGED = "DAMAGED", "Damaged"
+        MISSING = "MISSING", "Missing"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey(
+        Tenancy,
+        on_delete=models.CASCADE,
+        related_name="inventory_items",
+    )
+    item_name = models.CharField(max_length=80)
+    quantity = models.PositiveSmallIntegerField(default=1)
+    checkin_condition = models.CharField(
+        max_length=16,
+        choices=Condition.choices,
+        default=Condition.GOOD,
+    )
+    checkin_photo = models.ImageField(upload_to="inventory/checkin/", blank=True, null=True)
+    checkin_notes = models.CharField(max_length=255, blank=True, default="")
+    checkout_condition = models.CharField(
+        max_length=16,
+        choices=Condition.choices,
+        blank=True,
+        default="",
+    )
+    checkout_photo = models.ImageField(upload_to="inventory/checkout/", blank=True, null=True)
+    checkout_notes = models.CharField(max_length=255, blank=True, default="")
+    recorded_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="inventory_items_recorded",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["item_name", "created_at"]
+
+    def __str__(self):
+        return f"{self.item_name} x{self.quantity} ({self.tenancy.full_name})"
 
 
 class RoomInspection(models.Model):

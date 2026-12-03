@@ -135,9 +135,118 @@ class DirectMessage(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["recipient", "is_read"], name="idx_dm_recipient_read"),
+        ]
 
     def __str__(self):
         return f"{self.sender.full_name} -> {self.recipient.full_name}"
+
+
+class PushSubscription(models.Model):
+    """Browser / PWA Web Push (VAPID) subscription per user device."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="push_subscriptions",
+    )
+    endpoint = models.TextField(unique=True)
+    p256dh = models.CharField(max_length=255)
+    auth = models.CharField(max_length=255)
+    user_agent = models.CharField(max_length=255, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-last_used_at"]
+
+    def __str__(self):
+        return f"PushSub ({self.user.full_name})"
+
+
+class SystemEvent(models.Model):
+    """Role-scoped real-time change feed so staff and tenants see updates immediately."""
+
+    class Audience(models.TextChoices):
+        ALL = "ALL", "Everyone"
+        STAFF = "STAFF", "All Staff"
+        FINANCE = "FINANCE", "Admin & Finance"
+        SECRETARY = "SECRETARY", "Admin & Secretary"
+        ADMIN = "ADMIN", "Admin Only"
+        TENANT = "TENANT", "Specific Tenant"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event_type = models.CharField(max_length=32, db_index=True)
+    audience = models.CharField(max_length=24, choices=Audience.choices, default=Audience.STAFF, db_index=True)
+    hostel = models.ForeignKey(
+        "hostels.Hostel",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="system_events",
+    )
+    target_user = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="targeted_events",
+    )
+    actor = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="triggered_events",
+    )
+    title = models.CharField(max_length=160)
+    url = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["audience", "created_at"], name="idx_event_aud_created"),
+        ]
+
+    def __str__(self):
+        return f"[{self.event_type}] {self.title}"
+
+
+def publish_event(
+    event_type: str,
+    title: str,
+    *,
+    audience: str = SystemEvent.Audience.STAFF,
+    hostel=None,
+    target_user=None,
+    actor=None,
+    url: str = "",
+    send_push: bool = False,
+):
+    """Record a role-scoped live update event, bust fast caches, and optionally send Web Push."""
+    from django.core.cache import cache
+
+    event = SystemEvent.objects.create(
+        event_type=event_type[:32],
+        audience=audience,
+        hostel=hostel,
+        target_user=target_user,
+        actor=actor if (actor and getattr(actor, "is_authenticated", False)) else None,
+        title=title[:160],
+        url=url[:255],
+    )
+    cache.clear()
+    if send_push:
+        try:
+            from apps.notifications.push import send_push_for_event
+            send_push_for_event(event)
+        except Exception:
+            pass
+    return event
 
 
 def log_activity(user, action: str, details: str = "", category: str = ActivityLog.Category.GENERAL):

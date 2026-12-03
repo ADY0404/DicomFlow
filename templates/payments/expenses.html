@@ -1,12 +1,12 @@
 {% extends "app_base.html" %}
 {% load humanize %}
-{% block title %}Hostel Expenses | HostelFlow{% endblock %}
+{% block title %}Expenses &amp; Vendors | HostelFlow{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="font-display text-2xl font-bold text-slate-900">Hostel Expenses</h1>
-      <p class="text-xs text-slate-500 mt-0.5">Track operating costs per hostel to measure accurate Net Profit</p>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Expenses &amp; Vendor Management</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Track operating costs, utilities, repairs, and vendor payouts for accurate Profit &amp; Loss</p>
     </div>
     <div class="hf-card px-4 py-2.5 text-right tabular-nums">
       <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Filtered Total</p>
@@ -14,13 +14,13 @@
     </div>
   </div>
 
-  <!-- Record Expense Form (Clean 2-Row Responsive Grid) -->
+  <!-- Record Expense Form -->
   <section class="hf-card p-5 space-y-4">
     <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
       <i data-lucide="plus-circle" class="w-4 h-4 text-teal-700"></i>
-      <h2 class="font-display font-bold text-slate-900 text-sm">Record New Expense</h2>
+      <h2 class="font-display font-bold text-slate-900 text-sm">Record Operating Expense / Vendor Payout</h2>
     </div>
-    <form method="post" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
       {% csrf_token %}
       <div>
         <label class="hf-label">Hostel *</label>
@@ -39,16 +39,36 @@
         </select>
       </div>
       <div>
-        <label class="hf-label">Date *</label>
-        <input type="date" name="expense_date" value="{{ today|date:'Y-m-d' }}" required class="hf-input">
+        <label class="hf-label">Vendor / Payee</label>
+        <input type="text" name="vendor_name" placeholder="e.g., ECG, GWCL, Kwame Plumbing" class="hf-input">
       </div>
-      <div class="sm:col-span-2 lg:col-span-1">
+      <div>
+        <label class="hf-label">Vendor Phone</label>
+        <input type="text" name="vendor_phone" placeholder="Optional phone" class="hf-input">
+      </div>
+      <div class="sm:col-span-2">
         <label class="hf-label">Description *</label>
-        <input type="text" name="description" required placeholder="e.g., ECG prepaid credit" class="hf-input">
+        <input type="text" name="description" required placeholder="e.g., ECG prepaid credit for Ground Floor" class="hf-input">
       </div>
       <div>
         <label class="hf-label">Amount (GH₵) *</label>
         <input type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00" class="hf-input tabular-nums">
+      </div>
+      <div>
+        <label class="hf-label">Date *</label>
+        <input type="date" name="expense_date" value="{{ today|date:'Y-m-d' }}" required class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Payment Method</label>
+        <select name="payment_method" class="hf-input">
+          {% for val, label in methods %}
+            <option value="{{ val }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="hf-label">Receipt / Reference No.</label>
+        <input type="text" name="reference_no" placeholder="MoMo Ref / Invoice #" class="hf-input">
       </div>
       <div>
         <button type="submit" class="hf-btn-primary w-full">
@@ -83,9 +103,9 @@
           <tr>
             <th class="hf-table-th">Date</th>
             <th class="hf-table-th">Hostel</th>
-            <th class="hf-table-th">Category</th>
+            <th class="hf-table-th">Category &amp; Vendor</th>
             <th class="hf-table-th">Description</th>
-            <th class="hf-table-th">Recorded By</th>
+            <th class="hf-table-th">Method / Ref</th>
             <th class="hf-table-th text-right">Amount</th>
             {% if request.user.is_owner %}<th class="hf-table-th text-right">Action</th>{% endif %}
           </tr>
@@ -95,13 +115,26 @@
             <tr class="hover:bg-slate-50/70 transition-colors">
               <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">{{ e.expense_date|date:"d M Y" }}</td>
               <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">{{ e.hostel.name }}</td>
-              <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">{{ e.get_category_display }}</td>
-              <td class="py-3.5 px-4 text-slate-800">{{ e.description }}</td>
-              <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">{{ e.recorded_by.full_name }}</td>
+              <td class="py-3.5 px-4 text-xs">
+                <p class="font-semibold text-slate-800">{{ e.get_category_display }}</p>
+                {% if e.vendor_name %}
+                  <p class="text-slate-500">{{ e.vendor_name }}{% if e.vendor_phone %} · {{ e.vendor_phone }}{% endif %}</p>
+                {% endif %}
+              </td>
+              <td class="py-3.5 px-4 text-slate-800">
+                <p>{{ e.description }}</p>
+                {% if e.maintenance_request_id %}
+                  <span class="inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">Linked Maintenance Ticket</span>
+                {% endif %}
+              </td>
+              <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">
+                <p>{{ e.get_payment_method_display }}</p>
+                {% if e.reference_no %}<p class="font-mono text-[11px]">{{ e.reference_no }}</p>{% endif %}
+              </td>
               <td class="py-3.5 px-4 text-right font-bold text-red-700 whitespace-nowrap">GH₵ {{ e.amount|floatformat:2|intcomma }}</td>
               {% if request.user.is_owner %}
                 <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                  <form method="post" action="{% url 'payments:delete_expense' e.pk %}">
+                  <form method="post" action="{% url 'payments:delete_expense' e.pk %}" onsubmit="return confirm('Delete this expense record?');">
                     {% csrf_token %}
                     <button type="submit" class="text-xs font-semibold text-slate-400 hover:text-red-700 transition-colors">Delete</button>
                   </form>

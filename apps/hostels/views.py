@@ -403,6 +403,16 @@ def announcements_view(request):
             event_at=event_at,
             created_by=request.user,
         )
+        from apps.notifications.models import SystemEvent, publish_event
+        publish_event(
+            "ANNOUNCEMENT",
+            f"New notice: {ann.title}",
+            audience=SystemEvent.Audience.ALL,
+            hostel=hostel,
+            actor=request.user,
+            url="/announcements/",
+            send_push=True,
+        )
 
         emailed_count = 0
         if email_tenants:
@@ -458,5 +468,37 @@ def toggle_announcement_view(request, pk):
     ann = get_object_or_404(Announcement, pk=pk)
     ann.is_active = not ann.is_active
     ann.save(update_fields=["is_active"])
+    from apps.notifications.models import SystemEvent, publish_event
+    publish_event(
+        "ANNOUNCEMENT",
+        f"Notice updated: {ann.title}",
+        audience=SystemEvent.Audience.ALL,
+        hostel=ann.hostel,
+        actor=request.user,
+        url="/announcements/",
+    )
     messages.success(request, f"Notice '{ann.title}' updated.")
+    return redirect("hostels:announcements")
+
+
+@capability_required("can_manage_comms")
+@require_POST
+def delete_announcement_view(request, pk):
+    if request.user.role == User.Role.FINANCE_OFFICER:
+        return HttpResponseForbidden("Finance Officers cannot delete notices.")
+    ann = get_object_or_404(Announcement, pk=pk)
+    title = ann.title
+    hostel = ann.hostel
+    ann.delete()
+    from apps.notifications.models import ActivityLog, SystemEvent, log_activity, publish_event
+    log_activity(request.user, f"Deleted notice: {title}", category=ActivityLog.Category.GENERAL)
+    publish_event(
+        "ANNOUNCEMENT",
+        f"Notice removed: {title}",
+        audience=SystemEvent.Audience.ALL,
+        hostel=hostel,
+        actor=request.user,
+        url="/announcements/",
+    )
+    messages.success(request, f"Notice '{title}' permanently deleted.")
     return redirect("hostels:announcements")

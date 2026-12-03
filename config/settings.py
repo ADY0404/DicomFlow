@@ -191,6 +191,25 @@ ARKESEL_API_KEY = os.getenv("ARKESEL_API_KEY", "").strip()
 HUBTEL_CLIENT_ID = os.getenv("HUBTEL_CLIENT_ID", "").strip()
 HUBTEL_CLIENT_SECRET = os.getenv("HUBTEL_CLIENT_SECRET", "").strip()
 
+# WhatsApp Cloud API (Meta)
+WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "").strip()
+WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+WHATSAPP_API_VERSION = os.getenv("WHATSAPP_API_VERSION", "v21.0").strip()
+
+# Web Push (VAPID)
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+VAPID_CLAIMS_EMAIL = os.getenv("VAPID_CLAIMS_EMAIL", "mailto:admin@hostelflow.app").strip()
+
+# Fast in-process caching for hot counts and live revision checks
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "hostelflow-fast-cache",
+        "TIMEOUT": 15,
+    }
+}
+
 # Production security defaults
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

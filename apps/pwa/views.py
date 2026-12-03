@@ -39,8 +39,8 @@ def manifest_view(request):
 
 def service_worker_view(request):
     sw_js = """
-const STATIC_CACHE = 'hostelflow-static-v2';
-const PAGE_CACHE = 'hostelflow-pages-v2';
+const STATIC_CACHE = 'hostelflow-static-v3';
+const PAGE_CACHE = 'hostelflow-pages-v3';
 const OFFLINE_URL = '/offline/';
 
 self.addEventListener('install', (event) => {
@@ -69,18 +69,20 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Network-first for static assets so CSS/JS updates always take effect immediately while online
+  // Stale-while-revalidate for static assets for instant sub-second loads
   if (url.pathname.startsWith('/static/')) {
     event.respondWith(
-      fetch(request)
-        .then((resp) => {
-          if (resp.ok) {
-            const clone = resp.clone();
-            caches.open(STATIC_CACHE).then((c) => c.put(request, clone));
-          }
-          return resp;
+      caches.open(STATIC_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          const networkFetch = fetch(request)
+            .then((resp) => {
+              if (resp.ok) cache.put(request, resp.clone());
+              return resp;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
         })
-        .catch(() => caches.match(request))
+      )
     );
     return;
   }
@@ -89,7 +91,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((resp) => {
-          if (resp.ok && !url.pathname.startsWith('/login')) {
+          if (resp.ok && !url.pathname.startsWith('/login') && !url.pathname.startsWith('/staff')) {
             const clone = resp.clone();
             caches.open(PAGE_CACHE).then((c) => c.put(request, clone));
           }
@@ -98,6 +100,45 @@ self.addEventListener('fetch', (event) => {
         .catch(() => caches.match(request).then((cached) => cached || caches.match(OFFLINE_URL)))
     );
   }
+});
+
+// True Background Web Push Notifications (VAPID)
+self.addEventListener('push', (event) => {
+  let data = { title: 'HostelFlow', body: 'You have a new update.', url: '/dashboard/' };
+  try {
+    if (event.data) {
+      data = Object.assign(data, event.data.json());
+    }
+  } catch (e) {
+    if (event.data) data.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'HostelFlow', {
+      body: data.body || '',
+      icon: '/static/pwa/icon-192.png',
+      badge: '/static/pwa/icon-192.png',
+      data: { url: data.url || '/dashboard/' },
+      vibrate: [100, 50, 100],
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
 });
 """.strip()
     response = HttpResponse(sw_js, content_type="application/javascript")

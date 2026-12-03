@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Sum
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -214,12 +215,31 @@ def record_payment_view(request):
                 remaining_balance = refreshed.balance
 
                 def _send_receipts():
+                    from apps.notifications.models import SystemEvent, publish_event
+                    from apps.notifications.sms import send_payment_receipt_alert
+
                     _email_rent_receipt(payment, remaining_balance)
-                    send_sms(
-                        locked_tenancy.phone_e164,
-                        f"HostelFlow Receipt {payment.receipt_number}: Paid GH₵ {payment.amount:,.2f}. "
-                        f"Balance: GH₵ {max(Decimal('0.00'), remaining_balance):,.2f}.",
+                    send_payment_receipt_alert(payment, remaining_balance)
+                    publish_event(
+                        "PAYMENT",
+                        f"Payment received: GHc {payment.amount:,.2f} from {locked_tenancy.full_name}",
+                        audience=SystemEvent.Audience.FINANCE,
+                        hostel=locked_tenancy.room.hostel,
+                        actor=request.user,
+                        url=f"/payments/{payment.pk}/receipt/",
+                        send_push=True,
                     )
+                    if locked_tenancy.user_id:
+                        publish_event(
+                            "PAYMENT",
+                            f"Your payment of GHc {payment.amount:,.2f} ({payment.receipt_number}) was confirmed",
+                            audience=SystemEvent.Audience.TENANT,
+                            hostel=locked_tenancy.room.hostel,
+                            target_user=locked_tenancy.user,
+                            actor=request.user,
+                            url=f"/payments/{payment.pk}/receipt/",
+                            send_push=True,
+                        )
 
                 transaction.on_commit(_send_receipts)
 
@@ -265,6 +285,8 @@ def payment_receipt_view(request, pk):
             return HttpResponseForbidden("You can only view your own receipts.")
 
     tenancy_fin = Tenancy.objects.with_financials().get(pk=payment.tenancy_id)
+    from apps.notifications.sms import build_whatsapp_receipt_url
+    wa_receipt_url = build_whatsapp_receipt_url(payment, tenancy_fin.balance)
     template_name = "payments/tenant_receipt.html" if is_tenant_view else "payments/receipt.html"
     return render(
         request,
@@ -272,6 +294,7 @@ def payment_receipt_view(request, pk):
         {
             "payment": payment,
             "tenancy_fin": tenancy_fin,
+            "wa_receipt_url": wa_receipt_url,
         },
     )
 
@@ -302,6 +325,10 @@ def expense_list_view(request):
     if request.method == "POST":
         hostel = get_object_or_404(Hostel, pk=request.POST.get("hostel"))
         cat = request.POST.get("category", Expense.Category.MAINTENANCE)
+        vendor_name = request.POST.get("vendor_name", "").strip()[:120]
+        vendor_phone = request.POST.get("vendor_phone", "").strip()[:30]
+        pay_method = request.POST.get("payment_method", PaymentMethod.MOMO)
+        reference_no = request.POST.get("reference_no", "").strip()[:80]
         description = request.POST.get("description", "").strip()
         exp_date = request.POST.get("expense_date") or timezone.localdate()
         try:
@@ -312,24 +339,37 @@ def expense_list_view(request):
         if not description or amount <= 0:
             messages.error(request, "Provide a description and an amount greater than 0.")
         else:
-            Expense.objects.create(
+            exp = Expense.objects.create(
                 hostel=hostel,
                 category=cat,
+                vendor_name=vendor_name,
+                vendor_phone=vendor_phone,
+                payment_method=pay_method if pay_method in dict(PaymentMethod.choices) else PaymentMethod.MOMO,
+                reference_no=reference_no,
                 description=description,
                 amount=amount,
                 expense_date=exp_date,
                 recorded_by=request.user,
             )
+            from apps.notifications.models import SystemEvent, publish_event
+            publish_event(
+                "EXPENSE",
+                f"Recorded expense GHc {amount:,.2f} ({exp.get_category_display()}) for {hostel.name}",
+                audience=SystemEvent.Audience.FINANCE,
+                hostel=hostel,
+                actor=request.user,
+                url="/expenses/",
+            )
             messages.success(request, f"Recorded expense of GH₵ {amount:,.2f} for {hostel.name}.")
         return redirect("payments:expenses")
 
-    qs = Expense.objects.select_related("hostel", "recorded_by")
+    qs = Expense.objects.select_related("hostel", "recorded_by", "maintenance_request")
     if hostel_id:
         qs = qs.filter(hostel_id=hostel_id)
     if category:
         qs = qs.filter(category=category)
 
-    total_expenses = sum((e.amount for e in qs), Decimal("0.00"))
+    total_expenses = qs.aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
     return render(
         request,
         "payments/expenses.html",
@@ -338,6 +378,7 @@ def expense_list_view(request):
             "total_expenses": total_expenses,
             "hostels": Hostel.objects.filter(is_active=True),
             "categories": Expense.Category.choices,
+            "methods": PaymentMethod.choices,
             "selected_hostel_id": hostel_id,
             "selected_category": category,
             "today": timezone.localdate(),
