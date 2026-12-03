@@ -34,31 +34,6 @@
   <!-- Instant Top Navigation Progress Bar -->
   <div id="hf-progress-bar" class="hf-progress-bar print:hidden" aria-hidden="true"></div>
 
-  <!-- Skeleton Loading Overlay (shown on slow navigations / HTMX requests) -->
-  <div id="hf-skeleton-overlay" class="hidden fixed inset-0 z-50 bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-[1px] p-4 sm:p-8 pt-20 print:hidden" aria-hidden="true">
-    <div class="max-w-5xl mx-auto space-y-5">
-      <div class="flex items-center justify-between gap-4">
-        <div class="space-y-2 w-64">
-          <div class="hf-skeleton h-7 w-48"></div>
-          <div class="hf-skeleton h-3.5 w-64"></div>
-        </div>
-        <div class="hf-skeleton h-9 w-28"></div>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="hf-card p-4 space-y-2.5"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
-        <div class="hf-card p-4 space-y-2.5"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
-        <div class="hf-card p-4 space-y-2.5"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
-        <div class="hf-card p-4 space-y-2.5"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
-      </div>
-      <div class="hf-card p-5 space-y-3">
-        <div class="hf-skeleton h-4 w-40"></div>
-        <div class="hf-skeleton h-10 w-full"></div>
-        <div class="hf-skeleton h-10 w-full"></div>
-        <div class="hf-skeleton h-10 w-5/6"></div>
-      </div>
-    </div>
-  </div>
-
   <!-- Role-Aware Live Update Toast -->
   <div id="hf-live-toast" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
     <div class="flex items-start gap-3">
@@ -104,7 +79,7 @@
     window.addEventListener('offline', syncOnlineBanner);
     syncOnlineBanner();
 
-    // Instant Sub-Second Navigation: Hover/Touch Prefetch + Skeleton Loader
+    // Instant Sub-Second Navigation: Hover/Touch Prefetch + Route-Matched Skeleton Loader
     (function initFastNavAndSkeleton() {
       const prefetched = new Set();
       function prefetchUrl(href) {
@@ -131,21 +106,152 @@
         if (a && !a.target && !a.hasAttribute('download')) prefetchUrl(a.href);
       }, { passive: true });
 
-      const bar = document.getElementById('hf-progress-bar');
-      const skel = document.getElementById('hf-skeleton-overlay');
-      let skelTimer = null;
+      function buildPageSkeleton(pathname) {
+        if (pathname.startsWith('/messages')) {
+          return `
+            <div class="hf-card overflow-hidden grid lg:grid-cols-12 h-[72vh]">
+              <div class="lg:col-span-4 border-r border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                <div class="hf-skeleton h-6 w-28"></div>
+                <div class="hf-skeleton h-9 w-full"></div>
+                <div class="flex gap-2"><div class="hf-skeleton h-7 w-16"></div><div class="hf-skeleton h-7 w-16"></div><div class="hf-skeleton h-7 w-20"></div></div>
+                <div class="space-y-3 pt-2">
+                  <div class="flex items-center gap-3"><div class="hf-skeleton h-10 w-10 shrink-0"></div><div class="flex-1 space-y-1.5"><div class="hf-skeleton h-3.5 w-32"></div><div class="hf-skeleton h-3 w-44"></div></div></div>
+                  <div class="flex items-center gap-3"><div class="hf-skeleton h-10 w-10 shrink-0"></div><div class="flex-1 space-y-1.5"><div class="hf-skeleton h-3.5 w-28"></div><div class="hf-skeleton h-3 w-40"></div></div></div>
+                  <div class="flex items-center gap-3"><div class="hf-skeleton h-10 w-10 shrink-0"></div><div class="flex-1 space-y-1.5"><div class="hf-skeleton h-3.5 w-36"></div><div class="hf-skeleton h-3 w-48"></div></div></div>
+                  <div class="flex items-center gap-3"><div class="hf-skeleton h-10 w-10 shrink-0"></div><div class="flex-1 space-y-1.5"><div class="hf-skeleton h-3.5 w-24"></div><div class="hf-skeleton h-3 w-36"></div></div></div>
+                </div>
+              </div>
+              <div class="hidden lg:flex lg:col-span-8 flex-col justify-between p-5">
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                  <div class="flex items-center gap-3"><div class="hf-skeleton h-9 w-9"></div><div class="space-y-1.5"><div class="hf-skeleton h-4 w-36"></div><div class="hf-skeleton h-3 w-24"></div></div></div>
+                  <div class="hf-skeleton h-8 w-24"></div>
+                </div>
+                <div class="space-y-4 py-6">
+                  <div class="hf-skeleton h-12 w-64"></div>
+                  <div class="hf-skeleton h-10 w-52 ml-auto"></div>
+                  <div class="hf-skeleton h-14 w-72"></div>
+                  <div class="hf-skeleton h-10 w-44 ml-auto"></div>
+                </div>
+                <div class="flex gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                  <div class="hf-skeleton h-10 flex-1"></div>
+                  <div class="hf-skeleton h-10 w-10"></div>
+                </div>
+              </div>
+            </div>`;
+        }
+        if (pathname.startsWith('/dashboard')) {
+          return `
+            <div class="space-y-6">
+              <div class="flex items-center justify-between gap-4">
+                <div class="space-y-2"><div class="hf-skeleton h-7 w-52"></div><div class="hf-skeleton h-3.5 w-72"></div></div>
+                <div class="hf-skeleton h-9 w-36"></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="hf-card p-5 space-y-2.5"><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-8 w-36"></div><div class="hf-skeleton h-3 w-24"></div></div>
+                <div class="hf-card p-5 space-y-2.5"><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-8 w-36"></div><div class="hf-skeleton h-3 w-24"></div></div>
+                <div class="hf-card p-5 space-y-2.5"><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-8 w-36"></div><div class="hf-skeleton h-3 w-24"></div></div>
+                <div class="hf-card p-5 space-y-2.5"><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-8 w-36"></div><div class="hf-skeleton h-3 w-24"></div></div>
+                <div class="hf-card p-5 space-y-2.5"><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-8 w-36"></div><div class="hf-skeleton h-3 w-24"></div></div>
+                <div class="hf-card p-5 space-y-2.5"><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-8 w-36"></div><div class="hf-skeleton h-3 w-24"></div></div>
+              </div>
+              <div class="grid lg:grid-cols-2 gap-5">
+                <div class="hf-card p-5 space-y-3"><div class="hf-skeleton h-5 w-40"></div><div class="hf-skeleton h-12 w-full"></div><div class="hf-skeleton h-12 w-full"></div><div class="hf-skeleton h-12 w-full"></div></div>
+                <div class="hf-card p-5 space-y-3"><div class="hf-skeleton h-5 w-40"></div><div class="hf-skeleton h-12 w-full"></div><div class="hf-skeleton h-12 w-full"></div><div class="hf-skeleton h-12 w-full"></div></div>
+              </div>
+            </div>`;
+        }
+        if (pathname.startsWith('/rooms')) {
+          return `
+            <div class="space-y-5">
+              <div class="flex items-center justify-between"><div class="space-y-2"><div class="hf-skeleton h-7 w-48"></div><div class="hf-skeleton h-3.5 w-64"></div></div><div class="hf-skeleton h-9 w-40"></div></div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-5 w-20"></div><div class="hf-skeleton h-3 w-28"></div><div class="hf-skeleton h-6 w-24"></div></div>
+              </div>
+            </div>`;
+        }
+        if (pathname.startsWith('/reports/analytics')) {
+          return `
+            <div class="space-y-6">
+              <div class="flex items-center justify-between"><div class="space-y-2"><div class="hf-skeleton h-7 w-60"></div><div class="hf-skeleton h-3.5 w-80"></div></div><div class="flex gap-2"><div class="hf-skeleton h-9 w-36"></div><div class="hf-skeleton h-9 w-28"></div></div></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
+                <div class="hf-card p-4 space-y-2"><div class="hf-skeleton h-3 w-24"></div><div class="hf-skeleton h-7 w-32"></div></div>
+              </div>
+              <div class="grid lg:grid-cols-3 gap-5">
+                <div class="lg:col-span-2 hf-card p-5 space-y-3"><div class="hf-skeleton h-4 w-56"></div><div class="hf-skeleton h-56 w-full"></div></div>
+                <div class="hf-card p-5 space-y-3"><div class="hf-skeleton h-4 w-40"></div><div class="hf-skeleton h-44 w-full"></div><div class="hf-skeleton h-4 w-full"></div></div>
+              </div>
+            </div>`;
+        }
+        if (pathname.startsWith('/tenants') || pathname.startsWith('/tenant-accounts')) {
+          return `
+            <div class="space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3"><div class="space-y-2"><div class="hf-skeleton h-7 w-48"></div><div class="hf-skeleton h-3.5 w-72"></div></div><div class="hf-skeleton h-10 w-64"></div></div>
+              <div class="space-y-3">
+                <div class="hf-card p-5 space-y-3"><div class="flex items-center gap-3"><div class="hf-skeleton h-11 w-11"></div><div class="flex-1 space-y-1.5"><div class="hf-skeleton h-4 w-44"></div><div class="hf-skeleton h-3 w-64"></div></div><div class="hf-skeleton h-8 w-28"></div></div><div class="grid sm:grid-cols-4 gap-3"><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div></div></div>
+                <div class="hf-card p-5 space-y-3"><div class="flex items-center gap-3"><div class="hf-skeleton h-11 w-11"></div><div class="flex-1 space-y-1.5"><div class="hf-skeleton h-4 w-40"></div><div class="hf-skeleton h-3 w-56"></div></div><div class="hf-skeleton h-8 w-28"></div></div><div class="grid sm:grid-cols-4 gap-3"><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div></div></div>
+                <div class="hf-card p-5 space-y-3"><div class="flex items-center gap-3"><div class="hf-skeleton h-11 w-11"></div><div class="flex-1 space-y-1.5"><div class="hf-skeleton h-4 w-48"></div><div class="hf-skeleton h-3 w-60"></div></div><div class="hf-skeleton h-8 w-28"></div></div><div class="grid sm:grid-cols-4 gap-3"><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div></div></div>
+              </div>
+            </div>`;
+        }
+        if (pathname.startsWith('/payments') || pathname.startsWith('/expenses')) {
+          return `
+            <div class="space-y-5">
+              <div class="flex items-center justify-between"><div class="space-y-2"><div class="hf-skeleton h-7 w-48"></div><div class="hf-skeleton h-3.5 w-64"></div></div><div class="hf-skeleton h-12 w-36"></div></div>
+              <div class="hf-card p-4 flex flex-wrap gap-3"><div class="hf-skeleton h-10 w-44"></div><div class="hf-skeleton h-10 w-44"></div><div class="hf-skeleton h-10 w-32"></div></div>
+              <div class="hf-card p-4 space-y-3">
+                <div class="hf-skeleton h-9 w-full"></div>
+                <div class="hf-skeleton h-11 w-full"></div>
+                <div class="hf-skeleton h-11 w-full"></div>
+                <div class="hf-skeleton h-11 w-full"></div>
+                <div class="hf-skeleton h-11 w-full"></div>
+              </div>
+            </div>`;
+        }
+        // Default feed layout (Notice Board, Maintenance, Renewals, Emails, Activity, Settings)
+        return `
+          <div class="space-y-5">
+            <div class="space-y-2"><div class="hf-skeleton h-7 w-52"></div><div class="hf-skeleton h-3.5 w-72"></div></div>
+            <div class="hf-card p-5 space-y-3"><div class="hf-skeleton h-4 w-36"></div><div class="grid sm:grid-cols-3 gap-3"><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div><div class="hf-skeleton h-10 w-full"></div></div></div>
+            <div class="space-y-3">
+              <div class="hf-card p-5 space-y-2"><div class="hf-skeleton h-5 w-56"></div><div class="hf-skeleton h-3.5 w-40"></div><div class="hf-skeleton h-4 w-full"></div></div>
+              <div class="hf-card p-5 space-y-2"><div class="hf-skeleton h-5 w-48"></div><div class="hf-skeleton h-3.5 w-36"></div><div class="hf-skeleton h-4 w-5/6"></div></div>
+              <div class="hf-card p-5 space-y-2"><div class="hf-skeleton h-5 w-52"></div><div class="hf-skeleton h-3.5 w-44"></div><div class="hf-skeleton h-4 w-4/5"></div></div>
+            </div>
+          </div>`;
+      }
 
-      function startLoading() {
+      const bar = document.getElementById('hf-progress-bar');
+      let skelTimer = null;
+      let originalMainHtml = null;
+
+      function startLoading(targetPath) {
         if (bar) bar.classList.add('active');
         clearTimeout(skelTimer);
         skelTimer = setTimeout(() => {
-          if (skel) skel.classList.remove('hidden');
-        }, 160);
+          const mainEl = document.getElementById('hf-main-area') || document.querySelector('main');
+          if (!mainEl) return;
+          if (originalMainHtml === null) originalMainHtml = mainEl.innerHTML;
+          mainEl.innerHTML = buildPageSkeleton(targetPath || window.location.pathname);
+        }, 120);
       }
       function stopLoading() {
         clearTimeout(skelTimer);
         if (bar) bar.classList.remove('active');
-        if (skel) skel.classList.add('hidden');
+        if (originalMainHtml !== null) {
+          const mainEl = document.getElementById('hf-main-area') || document.querySelector('main');
+          if (mainEl) mainEl.innerHTML = originalMainHtml;
+          originalMainHtml = null;
+        }
       }
 
       document.addEventListener('click', (e) => {
@@ -155,11 +261,18 @@
         if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
         try {
           const u = new URL(a.href, window.location.origin);
-          if (u.origin === window.location.origin) startLoading();
+          if (u.origin === window.location.origin) {
+            if (typeof toggleMobileDrawer === 'function') toggleMobileDrawer(false);
+            startLoading(u.pathname);
+          }
         } catch (err) {}
       });
-      document.body.addEventListener('htmx:beforeRequest', startLoading);
-      document.body.addEventListener('htmx:afterSettle', stopLoading);
+      document.body.addEventListener('htmx:beforeRequest', () => startLoading(window.location.pathname));
+      document.body.addEventListener('htmx:afterSettle', () => {
+        clearTimeout(skelTimer);
+        if (bar) bar.classList.remove('active');
+        originalMainHtml = null;
+      });
       window.addEventListener('pageshow', stopLoading);
     })();
 

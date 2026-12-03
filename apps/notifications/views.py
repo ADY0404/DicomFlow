@@ -212,19 +212,24 @@ def delete_draft_email_view(request, pk):
 
 @login_required
 def my_activity_view(request):
-    """Personal activity history for EVERY user (staff and tenants)."""
+    """Personal activity history for EVERY user (staff and tenants), excluding sign-in logs."""
     category = request.GET.get("category", "").strip()
-    qs = ActivityLog.objects.filter(user=request.user)
-    if category:
+    qs = ActivityLog.objects.filter(user=request.user).exclude(category=ActivityLog.Category.AUTH)
+    if category and category != ActivityLog.Category.AUTH:
         qs = qs.filter(category=category)
 
+    allowed_categories = [
+        (val, label)
+        for val, label in ActivityLog.Category.choices
+        if val != ActivityLog.Category.AUTH
+    ]
     is_tenant = getattr(request.user, "is_tenant", False)
     return render(
         request,
         "notifications/activity.html",
         {
             "logs": qs[:120],
-            "categories": ActivityLog.Category.choices,
+            "categories": allowed_categories,
             "selected_category": category,
             "is_tenant_shell": is_tenant,
             "base_template": "base.html" if is_tenant else "app_base.html",
