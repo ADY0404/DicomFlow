@@ -275,6 +275,50 @@ def analytics_report_view(request):
     net_operating_income = total_collected - total_expenses
     profit_margin = round((net_operating_income / total_collected) * 100, 1) if total_collected > 0 else Decimal("0.0")
 
+    # Busiest Hours 7x24 heatmap (Sun..Sat x 00:00..23:00) over last 90 days
+    from datetime import timedelta
+    from apps.notifications.models import ActivityLog, DirectMessage
+    from apps.tenants.models import MaintenanceRequest
+
+    since_90d = timezone.now() - timedelta(days=90)
+    day_names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    grid_counts = [[0] * 24 for _ in range(7)]
+
+    timestamps = list(pay_qs.filter(created_at__gte=since_90d).values_list("created_at", flat=True)[:500])
+    timestamps += list(ActivityLog.objects.filter(created_at__gte=since_90d).values_list("created_at", flat=True)[:500])
+    timestamps += list(DirectMessage.objects.filter(created_at__gte=since_90d).values_list("created_at", flat=True)[:500])
+    maint_qs = MaintenanceRequest.objects.filter(created_at__gte=since_90d)
+    if selected_hostel:
+        maint_qs = maint_qs.filter(tenancy__room__hostel=selected_hostel)
+    timestamps += list(maint_qs.values_list("created_at", flat=True)[:300])
+
+    for ts in timestamps:
+        if not ts:
+            continue
+        local_ts = timezone.localtime(ts)
+        # Python weekday(): Mon=0..Sun=6 -> shift so Sun=0..Sat=6
+        day_idx = (local_ts.weekday() + 1) % 7
+        grid_counts[day_idx][local_ts.hour] += 1
+
+    max_cell = max((max(row) for row in grid_counts), default=0)
+    busiest_hours_rows = []
+    for d_idx, d_label in enumerate(day_names):
+        cells = []
+        for hr in range(24):
+            cnt = grid_counts[d_idx][hr]
+            if cnt == 0 or max_cell == 0:
+                level = 0
+            else:
+                ratio = cnt / max_cell
+                level = 4 if ratio >= 0.75 else (3 if ratio >= 0.5 else (2 if ratio >= 0.25 else 1))
+            cells.append({
+                "hour": f"{hr:02d}:00",
+                "count": cnt,
+                "level": level,
+                "title": f"{d_label} {hr:02d}:00 - {cnt} event" + ("s" if cnt != 1 else ""),
+            })
+        busiest_hours_rows.append({"day": d_label, "cells": cells})
+
     return render(
         request,
         "payments/analytics.html",
@@ -300,5 +344,6 @@ def analytics_report_view(request):
             "profit_margin": profit_margin,
             "expense_cat_rows": expense_cat_rows,
             "top_vendors": top_vendors,
+            "busiest_hours_rows": busiest_hours_rows,
         },
     )

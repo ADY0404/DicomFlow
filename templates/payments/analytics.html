@@ -126,6 +126,48 @@
       </div>
     </div>
 
+    <!-- Busiest Hours Heatmap (7 days x 24 hours) -->
+    <div class="border border-slate-200 rounded-md overflow-hidden bg-white">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <h3 class="font-display text-base font-bold text-teal-700">Busiest hours</h3>
+        <span class="text-xs text-slate-500">Activity &amp; payments by day and hour</span>
+      </div>
+      <div class="p-4 sm:p-5 overflow-x-auto">
+        <div class="min-w-[640px] space-y-1.5">
+          <!-- Hour Labels Row -->
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 tabular-nums pb-1">
+            <span class="w-9 shrink-0"></span>
+            <div class="flex-1 grid grid-cols-6">
+              <span>00:00</span>
+              <span>04:00</span>
+              <span>08:00</span>
+              <span>12:00</span>
+              <span>16:00</span>
+              <span>20:00</span>
+            </div>
+          </div>
+          <!-- 7 Day Rows x 24 Hour Cells -->
+          {% for row in busiest_hours_rows %}
+            <div class="flex items-center gap-2">
+              <span class="w-9 shrink-0 text-xs font-medium text-slate-500">{{ row.day }}</span>
+              <div class="flex-1 grid gap-1" style="grid-template-columns: repeat(24, minmax(0, 1fr));">
+                {% for cell in row.cells %}
+                  <div title="{{ cell.title }}"
+                       class="h-6 rounded-sm transition-colors
+                         {% if cell.level == 4 %}bg-teal-700
+                         {% elif cell.level == 3 %}bg-teal-600
+                         {% elif cell.level == 2 %}bg-teal-400
+                         {% elif cell.level == 1 %}bg-teal-200
+                         {% else %}bg-slate-100 border border-slate-200/70{% endif %}">
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
     <!-- Hostel Occupancy & Financial Performance Table -->
     <div class="space-y-2">
       <h3 class="font-display text-sm font-bold text-slate-900">Hostel Performance &amp; Occupancy Summary</h3>

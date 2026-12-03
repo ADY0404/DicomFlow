@@ -214,9 +214,37 @@ def delete_draft_email_view(request, pk):
 def my_activity_view(request):
     """Personal activity history for EVERY user (staff and tenants), excluding sign-in logs."""
     category = request.GET.get("category", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+    query = request.GET.get("q", "").strip()
+
     qs = ActivityLog.objects.filter(user=request.user).exclude(category=ActivityLog.Category.AUTH)
     if category and category != ActivityLog.Category.AUTH:
         qs = qs.filter(category=category)
+    if query:
+        qs = qs.filter(Q(action__icontains=query) | Q(details__icontains=query))
+
+    raw_logs = list(qs[:150])
+    enriched_logs = []
+    for log in raw_logs:
+        act_lower = (log.action or "").lower()
+        if any(k in act_lower for k in ("sent", "emailed", "message", "reminder")):
+            derived_status = "Sent"
+            action_url = "/messages/" if log.category == ActivityLog.Category.MESSAGE else ("/emails/" if log.category == ActivityLog.Category.EMAIL else "")
+        elif any(k in act_lower for k in ("deleted", "removed", "void", "disabled", "rejected")):
+            derived_status = "Updated"
+            action_url = ""
+        elif any(k in act_lower for k in ("paid", "payment", "recorded", "billed", "deposit")):
+            derived_status = "Recorded"
+            action_url = "/payments/"
+        else:
+            derived_status = "Completed"
+            action_url = "/tenants/" if log.category == ActivityLog.Category.TENANT else ""
+
+        if status_filter and derived_status.lower() != status_filter.lower():
+            continue
+        log.derived_status = derived_status
+        log.action_url = action_url
+        enriched_logs.append(log)
 
     allowed_categories = [
         (val, label)
@@ -228,9 +256,12 @@ def my_activity_view(request):
         request,
         "notifications/activity.html",
         {
-            "logs": qs[:120],
+            "logs": enriched_logs,
+            "total_count": len(enriched_logs),
             "categories": allowed_categories,
             "selected_category": category,
+            "selected_status": status_filter,
+            "query": query,
             "is_tenant_shell": is_tenant,
             "base_template": "base.html" if is_tenant else "app_base.html",
         },

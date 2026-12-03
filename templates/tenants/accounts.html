@@ -3,19 +3,21 @@
 {% block title %}Tenant Accounts | HostelFlow{% endblock %}
 {% block content %}
 <div class="space-y-6">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <!-- Header & Search -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
       <h1 class="font-display text-2xl font-bold text-slate-900">Tenant Accounts</h1>
-      <p class="text-sm text-slate-500 mt-0.5">Review full resident account details, update portal credentials, or enable/disable access.</p>
+      <p class="text-sm text-slate-500 mt-1">Manage resident portal credentials, review full identity &amp; lease standing, or enable/disable access.</p>
     </div>
-    <form method="get" class="flex items-center gap-2 w-full sm:w-auto">
-      <input type="text" name="q" value="{{ query }}" placeholder="Search name, email, or phone..." class="hf-input flex-1 sm:w-64">
-      <button type="submit" class="hf-btn-dark shrink-0">Search</button>
+    <form method="get" class="flex items-center gap-2.5 w-full md:w-auto">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search name, email, or phone..." class="hf-input flex-1 md:w-72">
+      <button type="submit" class="hf-btn-dark shrink-0 px-5">Search</button>
     </form>
   </div>
 
+  <!-- Pending Registration Confirmations -->
   {% if unconfirmed %}
-    <section class="hf-card border-amber-200 bg-amber-50/40 p-4 sm:p-5 space-y-4">
+    <section class="hf-card border-amber-200 bg-amber-50/40 p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
         <div class="flex items-center gap-2">
           <i data-lucide="user-check" class="w-4 h-4 text-amber-800"></i>
@@ -25,18 +27,18 @@
       </div>
       <div class="divide-y divide-amber-200/60">
         {% for t in unconfirmed %}
-          <div class="py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
+          <div class="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-0.5">
               <a href="{% url 'tenants:detail' t.pk %}" class="font-semibold text-slate-900 hover:text-teal-700">{{ t.full_name }}</a>
-              <p class="text-xs text-slate-600 mt-0.5">
+              <p class="text-xs text-slate-600">
                 {{ t.room.hostel.name }} · Room {{ t.room.room_number }} · {{ t.phone_e164 }} · {{ t.get_id_type_display }}: {{ t.id_number }}
               </p>
             </div>
             {% if request.user.can_manage_tenants %}
-              <form method="post" action="{% url 'tenants:confirm_registration' t.pk %}" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+              <form method="post" action="{% url 'tenants:confirm_registration' t.pk %}" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
                 {% csrf_token %}
-                <input type="email" name="email" value="{{ t.email }}" required placeholder="tenant@example.com" class="hf-input h-9 sm:w-56 text-sm">
-                <button type="submit" class="hf-btn-primary h-9 px-3.5 text-sm shrink-0">Confirm &amp; Email Login</button>
+                <input type="email" name="email" value="{{ t.email }}" required placeholder="tenant@example.com" class="hf-input h-9 sm:w-60 text-sm">
+                <button type="submit" class="hf-btn-primary h-9 px-4 text-sm shrink-0">Confirm &amp; Email Login</button>
               </form>
             {% endif %}
           </div>
@@ -45,38 +47,41 @@
     </section>
   {% endif %}
 
-  <section class="space-y-4">
-    <h2 class="font-display font-bold text-slate-900 text-base">Modify Tenant Portal Accounts ({{ account_rows|length }})</h2>
+  <!-- Confirmed Tenant Accounts -->
+  <section class="space-y-5">
+    <div class="flex items-center justify-between">
+      <h2 class="font-display font-bold text-slate-900 text-base">Tenant Portal Accounts ({{ account_rows|length }})</h2>
+    </div>
 
     {% for row in account_rows %}
-      <div class="hf-card p-4 sm:p-5 space-y-4">
-        <!-- Top Identity & Quick Actions -->
-        <div class="flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-slate-100 pb-4">
-          <div class="flex items-start gap-3 min-w-0">
+      <article class="hf-card overflow-hidden">
+        <!-- Section A: Identity & Action Bar -->
+        <div class="p-5 sm:p-6 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div class="flex items-start gap-4 min-w-0">
             {% if row.tenancy and row.tenancy.profile_picture %}
               <img src="{{ row.tenancy.profile_picture.url }}" alt="{{ row.user.full_name }}"
-                   class="h-12 w-12 rounded-md object-cover border border-slate-200 shrink-0">
+                   class="h-14 w-14 rounded-lg object-cover border border-slate-200 shrink-0">
             {% else %}
-              <span class="h-12 w-12 rounded-md bg-teal-700 text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
+              <span class="h-14 w-14 rounded-lg bg-teal-700 text-white font-display font-bold text-base flex items-center justify-center shrink-0">
                 {% if row.tenancy %}{{ row.tenancy.initials }}{% else %}{{ row.user.full_name|slice:":2"|upper }}{% endif %}
               </span>
             {% endif %}
-            <div class="min-w-0 space-y-1">
+            <div class="min-w-0 space-y-1.5">
               <div class="flex flex-wrap items-center gap-2">
                 {% if row.tenancy %}
-                  <a href="{% url 'tenants:detail' row.tenancy.pk %}" class="font-display font-bold text-base text-slate-900 hover:text-teal-700 truncate">
+                  <a href="{% url 'tenants:detail' row.tenancy.pk %}" class="font-display font-bold text-lg text-slate-900 hover:text-teal-700 truncate">
                     {{ row.user.full_name }}
                   </a>
                 {% else %}
-                  <span class="font-display font-bold text-base text-slate-900 truncate">{{ row.user.full_name }}</span>
+                  <span class="font-display font-bold text-lg text-slate-900 truncate">{{ row.user.full_name }}</span>
                 {% endif %}
                 {% if row.user.is_active %}
-                  <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Active</span>
+                  <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Account Active</span>
                 {% else %}
-                  <span class="hf-badge bg-red-50 text-red-800 border-red-200">Disabled</span>
+                  <span class="hf-badge bg-red-50 text-red-800 border-red-200">Account Disabled</span>
                 {% endif %}
                 {% if row.tenancy %}
-                  <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ row.tenancy.get_status_display }} Lease</span>
+                  <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">{{ row.tenancy.get_status_display }} Lease</span>
                 {% endif %}
               </div>
               <p class="text-xs text-slate-500">
@@ -85,107 +90,157 @@
                   {% if row.tenancy.room.floor %}· {{ row.tenancy.room.get_floor_display }}{% endif %}
                   · Room {{ row.tenancy.room.room_number }}
                 {% else %}
-                  No linked room
+                  No room assigned
                 {% endif %}
-                · Last sign-in: {% if row.user.last_login %}{{ row.user.last_login|date:"d M Y, H:i" }}{% else %}Never{% endif %}
+                · Created {{ row.user.created_at|date:"d M Y" }}
               </p>
             </div>
           </div>
 
+          <!-- Action Buttons -->
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             {% if row.tenancy %}
-              <a href="{% url 'tenants:detail' row.tenancy.pk %}" class="hf-btn-secondary h-8 px-3 text-xs">
+              <a href="{% url 'tenants:detail' row.tenancy.pk %}" class="hf-btn-secondary h-9 px-3 text-xs">
                 <i data-lucide="user" class="w-3.5 h-3.5"></i>
                 <span>Full Profile</span>
+              </a>
+              <a href="{% url 'tenants:lease_agreement' row.tenancy.pk %}" class="hf-btn-secondary h-9 px-3 text-xs">
+                <i data-lucide="file-signature" class="w-3.5 h-3.5"></i>
+                <span>Lease</span>
+              </a>
+              <a href="{% url 'tenants:inventory' row.tenancy.pk %}" class="hf-btn-secondary h-9 px-3 text-xs">
+                <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                <span>Inventory</span>
               </a>
             {% endif %}
             {% if request.user.can_manage_tenants %}
               <form method="post" action="{% url 'tenants:reset_tenant_password' row.user.pk %}">
                 {% csrf_token %}
-                <button type="submit" class="hf-btn-secondary h-8 px-3 text-xs">
+                <button type="submit" class="hf-btn-secondary h-9 px-3 text-xs">
                   <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-                  <span>Reset &amp; Email Password</span>
+                  <span>Reset Password</span>
                 </button>
               </form>
               <form method="post" action="{% url 'tenants:toggle_tenant_account' row.user.pk %}">
                 {% csrf_token %}
-                <button type="submit" class="h-8 px-3 rounded-md border text-xs font-semibold {% if row.user.is_active %}border-red-200 bg-red-50 hover:bg-red-100 text-red-700{% else %}border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800{% endif %}">
-                  {% if row.user.is_active %}Disable Account{% else %}Enable Account{% endif %}
+                <button type="submit" class="h-9 px-3 rounded-md border text-xs font-semibold transition-colors {% if row.user.is_active %}border-red-200 bg-red-50 hover:bg-red-100 text-red-700{% else %}border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800{% endif %}">
+                  {% if row.user.is_active %}Disable{% else %}Enable{% endif %}
                 </button>
               </form>
             {% endif %}
           </div>
         </div>
 
-        <!-- Rich Tenant Details Grid -->
-        {% if row.tenancy %}
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs bg-slate-50 border border-slate-200/80 rounded-md p-3.5 tabular-nums">
-            <div>
-              <span class="text-slate-500 block">Identification</span>
-              <strong class="text-slate-900">{{ row.tenancy.get_id_type_display }}: {{ row.tenancy.id_number }}</strong>
+        <!-- Section B: Structured 4-Tile Details Grid -->
+        <div class="p-5 sm:p-6 bg-slate-50/70 border-b border-slate-200">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs tabular-nums">
+            <!-- Tile 1: Contact & Login -->
+            <div class="rounded-md bg-white border border-slate-200 p-4 space-y-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Contact &amp; Login</p>
+              <div class="space-y-1.5">
+                <p class="flex justify-between gap-2"><span class="text-slate-500">Email</span><span class="font-semibold text-slate-900 truncate">{{ row.user.email }}</span></p>
+                <p class="flex justify-between gap-2"><span class="text-slate-500">Phone</span><span class="font-semibold text-slate-900">{{ row.user.phone_e164|default:"Not set" }}</span></p>
+                <p class="flex justify-between gap-2"><span class="text-slate-500">Last Sign-In</span><span class="font-medium text-slate-700">{% if row.user.last_login %}{{ row.user.last_login|date:"d M Y, H:i" }}{% else %}Never{% endif %}</span></p>
+              </div>
             </div>
-            <div>
-              <span class="text-slate-500 block">Guardian / Emergency</span>
-              <strong class="text-slate-900">{{ row.tenancy.guardian_contact }}</strong>
-            </div>
-            <div>
-              <span class="text-slate-500 block">Lease Period</span>
-              {% if row.tenancy.start_date and row.tenancy.end_date %}
-                <strong class="text-slate-900">{{ row.tenancy.start_date|date:"d M Y" }} to {{ row.tenancy.end_date|date:"d M Y" }}</strong>
+
+            <!-- Tile 2: Identity & Emergency -->
+            <div class="rounded-md bg-white border border-slate-200 p-4 space-y-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Identity &amp; Guardian</p>
+              {% if row.tenancy %}
+                <div class="space-y-1.5">
+                  <p class="flex justify-between gap-2"><span class="text-slate-500">ID Type</span><span class="font-semibold text-slate-900">{{ row.tenancy.get_id_type_display }}</span></p>
+                  <p class="flex justify-between gap-2"><span class="text-slate-500">ID Number</span><span class="font-mono font-semibold text-slate-900">{{ row.tenancy.id_number }}</span></p>
+                  <p class="flex justify-between gap-2"><span class="text-slate-500">Guardian</span><span class="font-semibold text-slate-900 truncate">{{ row.tenancy.guardian_contact }}</span></p>
+                </div>
               {% else %}
-                <strong class="text-amber-700">Dates not set</strong>
+                <p class="text-slate-500">No tenancy record linked.</p>
               {% endif %}
             </div>
-            <div>
-              <span class="text-slate-500 block">Balances (Rent / Deposit / Insp.)</span>
-              <span class="font-bold {% if row.tenancy.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
-                Rent: GH₵ {{ row.tenancy.balance|floatformat:2|intcomma }}
-              </span>
-              {% if row.tenancy.deposit_due > 0 %}
-                <span class="block {% if row.tenancy.deposit_balance > 0 %}text-amber-800 font-semibold{% else %}text-emerald-700{% endif %}">
-                  Dep Due: GH₵ {% if row.tenancy.deposit_balance > 0 %}{{ row.tenancy.deposit_balance|floatformat:2|intcomma }}{% else %}0.00{% endif %}
-                </span>
+
+            <!-- Tile 3: Room & Lease Period -->
+            <div class="rounded-md bg-white border border-slate-200 p-4 space-y-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Room &amp; Lease Term</p>
+              {% if row.tenancy %}
+                <div class="space-y-1.5">
+                  <p class="flex justify-between gap-2"><span class="text-slate-500">Hostel / Rm</span><span class="font-semibold text-slate-900">{{ row.tenancy.room.hostel.name }} · Rm {{ row.tenancy.room.room_number }}</span></p>
+                  <p class="flex justify-between gap-2">
+                    <span class="text-slate-500">Start Date</span>
+                    <span class="font-semibold text-slate-900">{% if row.tenancy.start_date %}{{ row.tenancy.start_date|date:"d M Y" }}{% else %}Not set{% endif %}</span>
+                  </p>
+                  <p class="flex justify-between gap-2">
+                    <span class="text-slate-500">End Date</span>
+                    <span class="font-semibold {% if row.tenancy.end_date %}text-slate-900{% else %}text-amber-700{% endif %}">
+                      {% if row.tenancy.end_date %}{{ row.tenancy.end_date|date:"d M Y" }}{% else %}Not set{% endif %}
+                    </span>
+                  </p>
+                </div>
+              {% else %}
+                <p class="text-slate-500">No active room assignment.</p>
               {% endif %}
-              {% if row.tenancy.damage_balance_total > 0 %}
-                <span class="block text-red-700 font-semibold">
-                  Insp. Bill: GH₵ {{ row.tenancy.damage_balance_total|floatformat:2|intcomma }}
-                </span>
+            </div>
+
+            <!-- Tile 4: Financial Standing -->
+            <div class="rounded-md bg-white border border-slate-200 p-4 space-y-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Financial Standing</p>
+              {% if row.tenancy %}
+                <div class="space-y-1.5">
+                  <p class="flex justify-between gap-2">
+                    <span class="text-slate-500">Rent Paid / Due</span>
+                    <span class="font-semibold text-slate-900">GH₵ {{ row.tenancy.amount_paid|floatformat:0|intcomma }} / {{ row.tenancy.amount_due|floatformat:0|intcomma }}</span>
+                  </p>
+                  <p class="flex justify-between gap-2">
+                    <span class="text-slate-500">Rent Balance</span>
+                    <span class="font-bold {% if row.tenancy.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">GH₵ {{ row.tenancy.balance|floatformat:2|intcomma }}</span>
+                  </p>
+                  <p class="flex justify-between gap-2">
+                    <span class="text-slate-500">Deposit / Insp.</span>
+                    <span class="font-semibold {% if row.tenancy.deposit_balance > 0 or row.tenancy.damage_balance_total > 0 %}text-amber-800{% else %}text-emerald-700{% endif %}">
+                      GH₵ {{ row.tenancy.deposit_balance|add:row.tenancy.damage_balance_total|floatformat:2|intcomma }} owed
+                    </span>
+                  </p>
+                </div>
+              {% else %}
+                <p class="text-slate-500">No billing records.</p>
               {% endif %}
             </div>
           </div>
-        {% endif %}
+        </div>
 
-        <!-- Edit Account Form -->
+        <!-- Section C: Cleanly Spaced Edit Credentials Form -->
         {% if request.user.can_manage_tenants %}
-          <form method="post" action="{% url 'tenants:update_tenant_account' row.user.pk %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-            {% csrf_token %}
-            <div>
-              <label class="hf-label">Full Name *</label>
-              <input type="text" name="full_name" value="{{ row.user.full_name }}" required class="hf-input h-9 text-sm">
-            </div>
-            <div>
-              <label class="hf-label">Portal Email *</label>
-              <input type="email" name="email" value="{{ row.user.email }}" required class="hf-input h-9 text-sm">
-            </div>
-            <div>
-              <label class="hf-label">Phone Number</label>
-              <input type="tel" name="phone" value="{{ row.user.phone_e164 }}" placeholder="0241234567" class="hf-input h-9 text-sm">
-            </div>
-            <div>
-              <label class="hf-label">Set New Password (Optional)</label>
-              <input type="password" name="new_password" minlength="8" placeholder="Leave blank to keep" class="hf-input h-9 text-sm">
-            </div>
-            <div>
-              <button type="submit" class="hf-btn-dark h-9 w-full text-xs">
-                <i data-lucide="save" class="w-3.5 h-3.5"></i>
-                <span>Save Changes</span>
-              </button>
-            </div>
-          </form>
+          <div class="p-5 sm:p-6">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Modify Account &amp; Login Credentials</p>
+            <form method="post" action="{% url 'tenants:update_tenant_account' row.user.pk %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+              {% csrf_token %}
+              <div>
+                <label class="hf-label">Full Name *</label>
+                <input type="text" name="full_name" value="{{ row.user.full_name }}" required class="hf-input">
+              </div>
+              <div>
+                <label class="hf-label">Portal Email *</label>
+                <input type="email" name="email" value="{{ row.user.email }}" required class="hf-input">
+              </div>
+              <div>
+                <label class="hf-label">Phone Number</label>
+                <input type="tel" name="phone" value="{{ row.user.phone_e164 }}" placeholder="0241234567" class="hf-input">
+              </div>
+              <div>
+                <label class="hf-label">New Password (Optional)</label>
+                <input type="password" name="new_password" minlength="8" placeholder="Leave blank to keep" class="hf-input">
+              </div>
+              <div>
+                <button type="submit" class="hf-btn-primary w-full">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>Save Changes</span>
+                </button>
+              </div>
+            </form>
+          </div>
         {% endif %}
-      </div>
+      </article>
     {% empty %}
-      <div class="hf-card p-8 text-center text-sm text-slate-500">
+      <div class="hf-card p-10 text-center text-sm text-slate-500">
         No confirmed tenant portal accounts yet. Confirm a tenant's registration to create their login account automatically.
       </div>
     {% endfor %}
