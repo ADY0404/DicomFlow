@@ -30,9 +30,11 @@
   <script defer src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script defer src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+<body hx-history="false" class="bg-slate-50 text-slate-900 min-h-screen antialiased">
   <!-- Instant Top Navigation Progress Bar -->
   <div id="hf-progress-bar" class="hf-progress-bar print:hidden" aria-hidden="true"></div>
+  <!-- Non-Destructive Content Skeleton Overlay (never mutates main DOM or corrupts browser Back history) -->
+  <div id="hf-content-skeleton" class="hidden fixed inset-x-0 bottom-0 top-16 lg:left-64 z-20 bg-[#f6f8fa] dark:bg-slate-950 p-4 sm:p-6 overflow-y-auto print:hidden" aria-hidden="true"></div>
 
   <!-- Role-Aware Live Update Toast -->
   <div id="hf-live-toast" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
@@ -232,27 +234,27 @@
           </div>`;
       }
 
-      const bar = document.getElementById('hf-progress-bar');
       let skelTimer = null;
-      let originalMainHtml = null;
 
       function startLoading(targetPath) {
+        const bar = document.getElementById('hf-progress-bar');
         if (bar) bar.classList.add('active');
         clearTimeout(skelTimer);
         skelTimer = setTimeout(() => {
-          const mainEl = document.getElementById('hf-main-area') || document.querySelector('main');
-          if (!mainEl) return;
-          if (originalMainHtml === null) originalMainHtml = mainEl.innerHTML;
-          mainEl.innerHTML = buildPageSkeleton(targetPath || window.location.pathname);
+          const overlay = document.getElementById('hf-content-skeleton');
+          if (!overlay) return;
+          overlay.innerHTML = '<div class="max-w-[1440px] mx-auto">' + buildPageSkeleton(targetPath || window.location.pathname) + '</div>';
+          overlay.classList.remove('hidden');
         }, 220);
       }
       function stopLoading() {
         clearTimeout(skelTimer);
+        const bar = document.getElementById('hf-progress-bar');
+        const overlay = document.getElementById('hf-content-skeleton');
         if (bar) bar.classList.remove('active');
-        if (originalMainHtml !== null) {
-          const mainEl = document.getElementById('hf-main-area') || document.querySelector('main');
-          if (mainEl) mainEl.innerHTML = originalMainHtml;
-          originalMainHtml = null;
+        if (overlay) {
+          overlay.classList.add('hidden');
+          overlay.innerHTML = '';
         }
       }
 
@@ -263,7 +265,7 @@
         if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
         try {
           const u = new URL(a.href, window.location.origin);
-          if (u.origin === window.location.origin) {
+          if (u.origin === window.location.origin && !u.pathname.startsWith('/exports/')) {
             if (typeof toggleMobileDrawer === 'function') toggleMobileDrawer(false);
             startLoading(u.pathname);
           }
@@ -275,14 +277,14 @@
           startLoading(targetPath);
         }
       });
-      document.addEventListener('htmx:afterSettle', () => {
-        clearTimeout(skelTimer);
-        const progressBar = document.getElementById('hf-progress-bar');
-        if (progressBar) progressBar.classList.remove('active');
-        originalMainHtml = null;
-        renderLucideIcons();
+      ['htmx:afterSettle', 'htmx:historyRestore', 'htmx:responseError', 'htmx:sendError'].forEach((evt) => {
+        document.addEventListener(evt, () => {
+          stopLoading();
+          renderLucideIcons();
+        });
       });
       window.addEventListener('pageshow', stopLoading);
+      window.addEventListener('popstate', stopLoading);
     })();
 
     // Live Role-Aware Updates, PWA Badges, Sound Chime & Web Push (VAPID)

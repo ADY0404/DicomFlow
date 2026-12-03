@@ -87,8 +87,21 @@ html.dark .bg-\[\#f6f8fa\] {
   color: #f1f5f9;
 }
 html.dark .bg-white,
+html.dark .bg-white\/95,
 html.dark .hf-card {
   background-color: #111c2e;
+}
+html.dark header.bg-white\/95,
+html.dark header.bg-white {
+  background-color: rgba(15, 23, 42, 0.96);
+}
+::selection {
+  background-color: #0d9488;
+  color: #ffffff;
+}
+html.dark option {
+  background-color: #111c2e;
+  color: #f8fafc;
 }
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/80,
@@ -243,38 +256,39 @@ html.dark .hf-skeleton {
   opacity: 1;
 }
 
-/* Printable reports & receipts are ALWAYS white paper with dark ink, independent of Dark Mode */
-.hf-report-sheet,
-html.dark .hf-report-sheet,
-html.dark .hf-report-sheet .bg-white {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #e2e8f0 !important;
-}
-html.dark .hf-report-sheet .bg-slate-50,
-html.dark .hf-report-sheet .bg-slate-50\/80 {
-  background-color: #f8fafc !important;
-}
-html.dark .hf-report-sheet .text-slate-900 {
-  color: #0f172a !important;
-}
-html.dark .hf-report-sheet .text-slate-800 {
-  color: #1e293b !important;
-}
-html.dark .hf-report-sheet .text-slate-700 {
-  color: #334155 !important;
-}
-html.dark .hf-report-sheet .text-slate-600 {
-  color: #475569 !important;
-}
-html.dark .hf-report-sheet .text-slate-500 {
-  color: #64748b !important;
-}
-html.dark .hf-report-sheet .border-slate-200,
-html.dark .hf-report-sheet .border-slate-100,
-html.dark .hf-report-sheet .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-html.dark .hf-report-sheet .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #e2e8f0 !important;
+/* Busiest Hours Heatmap Cells (Theme-Aware, Zero Harsh Borders) */
+.hf-heat-0 { background-color: #eef2f6; }
+.hf-heat-1 { background-color: #99f6e4; }
+.hf-heat-2 { background-color: #2dd4bf; }
+.hf-heat-3 { background-color: #0d9488; }
+.hf-heat-4 { background-color: #0f766e; }
+
+html.dark .hf-heat-0 { background-color: #1b293d; }
+html.dark .hf-heat-1 { background-color: #115e59; }
+html.dark .hf-heat-2 { background-color: #0d9488; }
+html.dark .hf-heat-3 { background-color: #14b8a6; }
+html.dark .hf-heat-4 { background-color: #2dd4bf; }
+
+/* Reports follow active theme on screen, and ALWAYS print as crisp white paper with dark ink */
+@media print {
+  .hf-report-sheet,
+  html.dark .hf-report-sheet,
+  html.dark .hf-report-sheet .bg-white {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #e2e8f0 !important;
+  }
+  html.dark .hf-report-sheet .bg-slate-50,
+  html.dark .hf-report-sheet .bg-slate-50\/80 {
+    background-color: #f8fafc !important;
+  }
+  html.dark .hf-report-sheet .text-slate-900 { color: #0f172a !important; }
+  html.dark .hf-report-sheet .text-slate-800 { color: #1e293b !important; }
+  html.dark .hf-report-sheet .text-slate-700 { color: #334155 !important; }
+  html.dark .hf-report-sheet .text-slate-600 { color: #475569 !important; }
+  html.dark .hf-report-sheet .text-slate-500 { color: #64748b !important; }
+  html.dark .hf-report-sheet .border-slate-200,
+  html.dark .hf-report-sheet .border-slate-100 { border-color: #e2e8f0 !important; }
 }
 
 /* Executive Print Stylesheet: zero navigation chrome, always white paper regardless of theme */

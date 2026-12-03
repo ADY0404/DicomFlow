@@ -6,7 +6,8 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.utils import timezone
 
-from apps.payments.models import Payment
+from apps.hostels.models import Room
+from apps.payments.models import Expense, Payment
 from apps.tenants.models import Tenancy
 
 
@@ -84,6 +85,62 @@ def _build_rows(kind: str):
                 p.reference_no,
                 p.received_by.full_name,
                 "Yes" if p.is_voided else "No",
+            ])
+        return headers, rows
+
+    if kind == "expenses":
+        headers = [
+            "Date",
+            "Hostel",
+            "Category",
+            "Vendor",
+            "Vendor Phone",
+            "Description",
+            "Payment Method",
+            "Reference No.",
+            "Amount (GHS)",
+            "Recorded By",
+        ]
+        qs = Expense.objects.select_related("hostel", "recorded_by")
+        rows = []
+        for e in qs:
+            rows.append([
+                str(e.expense_date),
+                e.hostel.name,
+                e.get_category_display(),
+                e.vendor_name,
+                e.vendor_phone,
+                e.description,
+                e.get_payment_method_display(),
+                e.reference_no,
+                float(e.amount),
+                e.recorded_by.full_name,
+            ])
+        return headers, rows
+
+    if kind == "occupancy":
+        headers = [
+            "Hostel",
+            "Floor",
+            "Room No.",
+            "Capacity",
+            "Occupied",
+            "Vacancies",
+            "Rent Per Person (GHS)",
+            "Status",
+        ]
+        qs = Room.objects.filter(is_active=True).select_related("hostel").with_occupancy()
+        rows = []
+        for r in qs:
+            rows.append([
+                r.hostel.name,
+                r.get_floor_display() if r.floor else "Single Level",
+                r.room_number,
+                r.capacity,
+                r.active_occupants,
+                r.vacancies,
+                float(r.rent_per_person),
+                "Full" if r.vacancies <= 0 else "Available",
             ])
         return headers, rows
 
