@@ -1,0 +1,331 @@
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.mail import send_mail
+from django.db.models import Q
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from apps.hostels.models import Hostel
+from apps.notifications.models import ActivityLog, DirectMessage, EmailMessage, log_activity
+from apps.tenants.models import Tenancy
+
+User = get_user_model()
+
+
+def _can_use_email_center(user) -> bool:
+    if not user or not user.is_authenticated:
+        return False
+    if getattr(user, "is_tenant", False) or user.role == User.Role.FINANCE_OFFICER:
+        return False
+    return bool(user.can_manage_comms)
+
+
+def _resolve_email_recipients(recipient_type, tenancy_id, hostel_id, custom_emails_raw):
+    tenancy = None
+    hostel = None
+    emails = []
+
+    if recipient_type == EmailMessage.RecipientType.SINGLE_TENANT and tenancy_id:
+        tenancy = Tenancy.objects.filter(pk=tenancy_id).first()
+        if tenancy and tenancy.email:
+            emails = [tenancy.email.strip().lower()]
+    elif recipient_type == EmailMessage.RecipientType.HOSTEL_TENANTS and hostel_id:
+        hostel = Hostel.objects.filter(pk=hostel_id).first()
+        if hostel:
+            emails = list(
+                Tenancy.objects.active()
+                .filter(room__hostel=hostel)
+                .exclude(email="")
+                .values_list("email", flat=True)
+                .distinct()
+            )
+    elif recipient_type == EmailMessage.RecipientType.ALL_TENANTS:
+        emails = list(
+            Tenancy.objects.active()
+            .exclude(email="")
+            .values_list("email", flat=True)
+            .distinct()
+        )
+    elif recipient_type == EmailMessage.RecipientType.CUSTOM and custom_emails_raw:
+        emails = [e.strip().lower() for e in custom_emails_raw.split(",") if "@" in e.strip()]
+
+    return tenancy, hostel, emails
+
+
+@login_required
+def email_center_view(request):
+    if not _can_use_email_center(request.user):
+        return HttpResponseForbidden("Only the Secretary or Admin can access the Email Center.")
+
+    tab = request.GET.get("tab", "sent")
+    edit_id = request.GET.get("edit", "").strip()
+    editing_draft = None
+    if edit_id:
+        editing_draft = EmailMessage.objects.filter(pk=edit_id, status=EmailMessage.Status.DRAFT).first()
+        if editing_draft:
+            tab = "compose"
+
+    if request.method == "POST":
+        draft_id = request.POST.get("draft_id", "").strip()
+        action = request.POST.get("submit_action", "draft")
+        recipient_type = request.POST.get("recipient_type", EmailMessage.RecipientType.SINGLE_TENANT)
+        tenancy_id = request.POST.get("recipient_tenancy", "").strip()
+        hostel_id = request.POST.get("recipient_hostel", "").strip()
+        custom_emails = request.POST.get("custom_emails", "").strip()
+        subject = request.POST.get("subject", "").strip()
+        body = request.POST.get("body", "").strip()
+
+        if not subject or not body:
+            messages.error(request, "Subject and message body are required.")
+            return redirect(f"{reverse('notifications:emails')}?tab=compose")
+
+        tenancy, hostel, resolved_emails = _resolve_email_recipients(
+            recipient_type, tenancy_id, hostel_id, custom_emails
+        )
+        email_obj = (
+            EmailMessage.objects.filter(pk=draft_id, status=EmailMessage.Status.DRAFT).first()
+            if draft_id
+            else None
+        )
+        if not email_obj:
+            email_obj = EmailMessage(sender=request.user)
+
+        email_obj.recipient_type = recipient_type
+        email_obj.recipient_tenancy = tenancy
+        email_obj.recipient_hostel = hostel
+        email_obj.recipient_emails = ", ".join(resolved_emails) if resolved_emails else custom_emails
+        email_obj.subject = subject
+        email_obj.body = body
+
+        if action == "send":
+            if not resolved_emails:
+                messages.error(request, "No valid recipient email address found for the selected audience.")
+                email_obj.status = EmailMessage.Status.DRAFT
+                email_obj.save()
+                return redirect(f"{reverse('notifications:emails')}?tab=drafts")
+
+            send_mail(
+                subject=subject,
+                message=f"{body}\n\n- Hostel Management",
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=resolved_emails,
+                fail_silently=True,
+            )
+            email_obj.status = EmailMessage.Status.SENT
+            email_obj.sent_at = timezone.now()
+            email_obj.save()
+            log_activity(
+                request.user,
+                f"Sent email: {subject}",
+                f"Recipients ({len(resolved_emails)}): {email_obj.recipient_emails[:180]}",
+                ActivityLog.Category.EMAIL,
+            )
+            messages.success(request, f"Email '{subject}' sent to {len(resolved_emails)} recipient(s).")
+            return redirect(f"{reverse('notifications:emails')}?tab=sent")
+        else:
+            email_obj.status = EmailMessage.Status.DRAFT
+            email_obj.save()
+            log_activity(
+                request.user,
+                f"Saved email draft: {subject}",
+                email_obj.recipient_emails[:180],
+                ActivityLog.Category.EMAIL,
+            )
+            messages.success(request, f"Draft '{subject}' saved.")
+            return redirect(f"{reverse('notifications:emails')}?tab=drafts")
+
+    sent_emails = EmailMessage.objects.filter(status=EmailMessage.Status.SENT).select_related(
+        "sender", "recipient_tenancy", "recipient_hostel"
+    )[:100]
+    draft_emails = EmailMessage.objects.filter(status=EmailMessage.Status.DRAFT).select_related(
+        "sender", "recipient_tenancy", "recipient_hostel"
+    )[:100]
+    active_tenancies = Tenancy.objects.active().exclude(email="").select_related("room", "room__hostel").order_by("full_name")
+    hostels = Hostel.objects.filter(is_active=True).order_by("name")
+
+    return render(
+        request,
+        "notifications/emails.html",
+        {
+            "tab": tab if tab in ("sent", "drafts", "compose") else "sent",
+            "editing_draft": editing_draft,
+            "sent_emails": sent_emails,
+            "draft_emails": draft_emails,
+            "sent_count": EmailMessage.objects.filter(status=EmailMessage.Status.SENT).count(),
+            "draft_count": EmailMessage.objects.filter(status=EmailMessage.Status.DRAFT).count(),
+            "active_tenancies": active_tenancies,
+            "hostels": hostels,
+            "recipient_types": EmailMessage.RecipientType.choices,
+        },
+    )
+
+
+@login_required
+@require_POST
+def send_draft_email_view(request, pk):
+    if not _can_use_email_center(request.user):
+        return HttpResponseForbidden("Only the Secretary or Admin can send emails.")
+
+    draft = get_object_or_404(EmailMessage, pk=pk, status=EmailMessage.Status.DRAFT)
+    recipients = [e.strip() for e in draft.recipient_emails.split(",") if "@" in e.strip()]
+    if not recipients:
+        messages.error(request, "This draft has no valid recipient email address. Edit it first.")
+        return redirect(f"{reverse('notifications:emails')}?edit={draft.pk}")
+
+    send_mail(
+        subject=draft.subject,
+        message=f"{draft.body}\n\n- Hostel Management",
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=recipients,
+        fail_silently=True,
+    )
+    draft.status = EmailMessage.Status.SENT
+    draft.sent_at = timezone.now()
+    draft.save(update_fields=["status", "sent_at", "updated_at"])
+    log_activity(
+        request.user,
+        f"Sent draft email: {draft.subject}",
+        f"Recipients ({len(recipients)}): {draft.recipient_emails[:180]}",
+        ActivityLog.Category.EMAIL,
+    )
+    messages.success(request, f"Email '{draft.subject}' sent to {len(recipients)} recipient(s).")
+    return redirect(f"{reverse('notifications:emails')}?tab=sent")
+
+
+@login_required
+@require_POST
+def delete_draft_email_view(request, pk):
+    if not _can_use_email_center(request.user):
+        return HttpResponseForbidden("Only the Secretary or Admin can delete drafts.")
+
+    draft = get_object_or_404(EmailMessage, pk=pk, status=EmailMessage.Status.DRAFT)
+    subject = draft.subject
+    draft.delete()
+    messages.success(request, f"Deleted draft '{subject}'.")
+    return redirect(f"{reverse('notifications:emails')}?tab=drafts")
+
+
+@login_required
+def my_activity_view(request):
+    """Personal activity history for EVERY user (staff and tenants)."""
+    category = request.GET.get("category", "").strip()
+    qs = ActivityLog.objects.filter(user=request.user)
+    if category:
+        qs = qs.filter(category=category)
+
+    is_tenant = getattr(request.user, "is_tenant", False)
+    return render(
+        request,
+        "notifications/activity.html",
+        {
+            "logs": qs[:120],
+            "categories": ActivityLog.Category.choices,
+            "selected_category": category,
+            "is_tenant_shell": is_tenant,
+            "base_template": "base.html" if is_tenant else "app_base.html",
+        },
+    )
+
+
+def _allowed_message_contacts(user):
+    """Role-aware contact directory for the Messaging Portal."""
+    qs = User.objects.filter(is_active=True).exclude(pk=user.pk)
+    if getattr(user, "is_tenant", False):
+        # Tenants can message Hostel Management (Secretary & Admin) only
+        return qs.filter(role__in=[User.Role.SECRETARY, User.Role.ADMIN, User.Role.OWNER]).order_by("role", "full_name")
+    if user.role == User.Role.FINANCE_OFFICER:
+        # Finance Officers coordinate with staff colleagues only (cannot message tenants directly)
+        return qs.exclude(role=User.Role.TENANT).order_by("role", "full_name")
+    # Admin, Secretary, Supervisor can message both staff and confirmed tenants
+    return qs.order_by("role", "full_name")
+
+
+@login_required
+def messaging_portal_view(request):
+    """Direct messaging portal for all roles (staff and tenants)."""
+    contacts = list(_allowed_message_contacts(request.user))
+    allowed_ids = {c.id for c in contacts}
+
+    if request.method == "POST":
+        recipient_id = request.POST.get("recipient", "").strip()
+        body = request.POST.get("body", "").strip()
+        recipient = next((c for c in contacts if str(c.id) == recipient_id), None)
+        if not recipient:
+            messages.error(request, "Please select a valid recipient.")
+            return redirect("notifications:messages")
+        if not body:
+            messages.error(request, "Message cannot be empty.")
+            return redirect(f"{reverse('notifications:messages')}?with={recipient.pk}")
+
+        DirectMessage.objects.create(
+            sender=request.user,
+            recipient=recipient,
+            body=body,
+        )
+        log_activity(
+            request.user,
+            f"Sent message to {recipient.full_name}",
+            body[:120],
+            ActivityLog.Category.MESSAGE,
+        )
+        return redirect(f"{reverse('notifications:messages')}?with={recipient.pk}")
+
+    selected_id = request.GET.get("with", "").strip()
+    active_partner = next((c for c in contacts if str(c.id) == selected_id), None)
+
+    # Build conversation list with latest message & unread count
+    all_my_msgs = list(
+        DirectMessage.objects.filter(Q(sender=request.user) | Q(recipient=request.user))
+        .select_related("sender", "recipient")
+        .order_by("-created_at")
+    )
+    conv_map = {}
+    for m in all_my_msgs:
+        partner = m.recipient if m.sender_id == request.user.id else m.sender
+        if partner.id not in allowed_ids:
+            continue
+        entry = conv_map.setdefault(
+            partner.id,
+            {"partner": partner, "last_msg": m, "unread": 0},
+        )
+        if m.recipient_id == request.user.id and not m.is_read:
+            entry["unread"] += 1
+
+    conversations = list(conv_map.values())
+    if not active_partner and conversations:
+        active_partner = conversations[0]["partner"]
+
+    thread_messages = []
+    if active_partner:
+        DirectMessage.objects.filter(
+            sender=active_partner, recipient=request.user, is_read=False
+        ).update(is_read=True)
+        thread_messages = list(
+            DirectMessage.objects.filter(
+                Q(sender=request.user, recipient=active_partner)
+                | Q(sender=active_partner, recipient=request.user)
+            )
+            .select_related("sender", "recipient")
+            .order_by("created_at")
+        )
+        if active_partner.id in conv_map:
+            conv_map[active_partner.id]["unread"] = 0
+
+    is_tenant = getattr(request.user, "is_tenant", False)
+    return render(
+        request,
+        "notifications/messages.html",
+        {
+            "contacts": contacts,
+            "conversations": conversations,
+            "active_partner": active_partner,
+            "thread_messages": thread_messages,
+            "is_tenant_shell": is_tenant,
+            "base_template": "base.html" if is_tenant else "app_base.html",
+        },
+    )

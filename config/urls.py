@@ -20,6 +20,7 @@ urlpatterns = [
     path("", include("apps.tenants.urls")),
     path("", include("apps.payments.urls")),
     path("", include("apps.hostels.urls")),
+    path("", include("apps.notifications.urls")),
     # PWA endpoints
     path("manifest.webmanifest", manifest_view, name="pwa_manifest"),
     path("sw.js", service_worker_view, name="pwa_sw"),

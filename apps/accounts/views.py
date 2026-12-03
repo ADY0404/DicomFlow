@@ -91,8 +91,11 @@ class RoleAwareLoginView(auth_views.LoginView):
     authentication_form = StaffUsernameAuthenticationForm
 
     def form_valid(self, form):
+        from apps.notifications.models import ActivityLog, log_activity
+
         user = form.get_user()
         auth_login(self.request, user, backend="django.contrib.auth.backends.ModelBackend")
+        log_activity(user, "Signed in to Staff Portal", f"Username: {user.username}", ActivityLog.Category.AUTH)
         return redirect(self.get_success_url())
 
     def get_success_url(self):
@@ -105,11 +108,14 @@ class TenantLoginView(auth_views.LoginView):
     template_name = "tenants/portal_login.html"
 
     def form_valid(self, form):
+        from apps.notifications.models import ActivityLog, log_activity
+
         user = form.get_user()
         if not getattr(user, "is_tenant", False):
             form.add_error(None, "This login is for tenants. Staff members should use the Staff Login page.")
             return self.form_invalid(form)
         auth_login(self.request, user)
+        log_activity(user, "Signed in to Tenant Portal", f"Email: {user.email}", ActivityLog.Category.AUTH)
         return redirect(self.get_success_url())
 
     def get_success_url(self):

@@ -1097,6 +1097,62 @@ def tenant_accounts_view(request):
 
 @capability_required("can_manage_tenants")
 @require_POST
+def update_tenant_account_view(request, pk):
+    from apps.notifications.models import ActivityLog, log_activity
+
+    tenant_user = get_object_or_404(User, pk=pk, role=User.Role.TENANT)
+    full_name = request.POST.get("full_name", "").strip()
+    email = request.POST.get("email", "").strip().lower()
+    phone_raw = request.POST.get("phone", "").strip()
+    new_password = request.POST.get("new_password", "").strip()
+
+    if not full_name or not email:
+        messages.error(request, "Full name and email address are required.")
+        return redirect("tenants:accounts")
+
+    if User.objects.exclude(pk=tenant_user.pk).filter(email__iexact=email).exists():
+        messages.error(request, f"Another account already uses '{email}'.")
+        return redirect("tenants:accounts")
+
+    phone_e164 = tenant_user.phone_e164
+    if phone_raw:
+        try:
+            phone_e164 = normalize_ghana_phone(phone_raw)
+        except Exception:
+            messages.error(request, "Enter a valid Ghana phone number (e.g., 0241234567).")
+            return redirect("tenants:accounts")
+
+    if new_password and len(new_password) < 8:
+        messages.error(request, "Custom password must be at least 8 characters.")
+        return redirect("tenants:accounts")
+
+    tenant_user.full_name = full_name
+    tenant_user.email = email
+    tenant_user.phone_e164 = phone_e164
+    update_fields = ["full_name", "email", "phone_e164"]
+    if new_password:
+        tenant_user.set_password(new_password)
+        update_fields.append("password")
+    tenant_user.save(update_fields=update_fields)
+
+    # Sync linked active tenancies with updated account details
+    Tenancy.objects.filter(user=tenant_user, status=Tenancy.Status.ACTIVE).update(
+        full_name=full_name,
+        email=email,
+        phone_e164=phone_e164,
+    )
+    log_activity(
+        request.user,
+        f"Updated tenant account: {full_name}",
+        f"Email: {email}, Phone: {phone_e164}",
+        ActivityLog.Category.ACCOUNT,
+    )
+    messages.success(request, f"Updated tenant account for {full_name}.")
+    return redirect("tenants:accounts")
+
+
+@capability_required("can_manage_tenants")
+@require_POST
 def reset_tenant_password_view(request, pk):
     tenant_user = get_object_or_404(User, pk=pk, role=User.Role.TENANT)
     temp_password = secrets.token_urlsafe(8)

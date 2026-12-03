@@ -1032,3 +1032,91 @@ class Phase1And2Tests(TestCase):
             },
         )
         self.assertEqual(Payment.objects.filter(tenancy=t_billed_leave).count(), before_count)
+
+    def test_tenant_account_modify_email_center_my_activity_and_messaging_portal(self):
+        from apps.notifications.models import ActivityLog, DirectMessage, EmailMessage
+
+        secretary = User.objects.create_user(
+            email="sec.mail@hostel.test",
+            username="secmail",
+            password="password123",
+            full_name="Secretary Mail",
+            role=User.Role.SECRETARY,
+        )
+        finance = User.objects.create_user(
+            email="fin.mail@hostel.test",
+            username="finmail",
+            password="password123",
+            full_name="Finance Mail",
+            role=User.Role.FINANCE_OFFICER,
+        )
+        hostel_a = Hostel.objects.get(name="Hostel A")
+        room_g1 = Room.objects.get(hostel=hostel_a, room_number="G1")
+        tenancy = Tenancy.objects.create(
+            room=room_g1,
+            full_name="Yaw Account",
+            phone_e164="+233241002003",
+            email="yaw.old@example.com",
+            guardian_contact="0201002003",
+            id_type=Tenancy.IDType.GHANA_CARD,
+            id_number="GHA-100",
+        )
+
+        # 1. Admin confirms and then modifies tenant account details on /tenant-accounts/
+        self.client.force_login(self.owner)
+        self.client.post(reverse("tenants:confirm_registration", args=[tenancy.pk]), {"email": "yaw.old@example.com"})
+        tenancy.refresh_from_db()
+        tenant_user = tenancy.user
+
+        self.client.post(
+            reverse("tenants:update_tenant_account", args=[tenant_user.pk]),
+            {
+                "full_name": "Yaw Updated",
+                "email": "yaw.new@example.com",
+                "phone": "0249008007",
+                "new_password": "",
+            },
+        )
+        tenant_user.refresh_from_db()
+        tenancy.refresh_from_db()
+        self.assertEqual(tenant_user.full_name, "Yaw Updated")
+        self.assertEqual(tenant_user.email, "yaw.new@example.com")
+        self.assertEqual(tenancy.email, "yaw.new@example.com")
+
+        # 2. Secretary Email Center (Draft -> Sent) & Finance Officer blocked
+        self.client.force_login(finance)
+        self.assertEqual(self.client.get(reverse("notifications:emails")).status_code, 403)
+
+        self.client.force_login(secretary)
+        self.client.post(
+            reverse("notifications:emails"),
+            {
+                "recipient_type": EmailMessage.RecipientType.SINGLE_TENANT,
+                "recipient_tenancy": str(tenancy.pk),
+                "subject": "Room Key Notice",
+                "body": "Please pick up your spare key.",
+                "submit_action": "draft",
+            },
+        )
+        draft = EmailMessage.objects.get(subject="Room Key Notice")
+        self.assertEqual(draft.status, EmailMessage.Status.DRAFT)
+
+        self.client.post(reverse("notifications:send_draft", args=[draft.pk]))
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, EmailMessage.Status.SENT)
+
+        # 3. Messaging Portal & My Activity work for Tenants AND Staff
+        self.client.force_login(tenant_user)
+        msg_resp = self.client.post(
+            reverse("notifications:messages"),
+            {"recipient": str(secretary.pk), "body": "Hello Secretary, quick question!"},
+            follow=True,
+        )
+        self.assertEqual(msg_resp.status_code, 200)
+        self.assertContains(msg_resp, "Hello Secretary, quick question!")
+        self.assertEqual(DirectMessage.objects.filter(sender=tenant_user, recipient=secretary).count(), 1)
+
+        act_resp = self.client.get(reverse("notifications:my_activity"))
+        self.assertEqual(act_resp.status_code, 200)
+        self.assertContains(act_resp, "Sent message to Secretary Mail")
+        self.assertTrue(ActivityLog.objects.filter(user=tenant_user).exists())

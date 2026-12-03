@@ -1,0 +1,13 @@
+from django.urls import path
+
+from . import views
+
+app_name = "notifications"
+
+urlpatterns = [
+    path("emails/", views.email_center_view, name="emails"),
+    path("emails/<uuid:pk>/send/", views.send_draft_email_view, name="send_draft"),
+    path("emails/<uuid:pk>/delete/", views.delete_draft_email_view, name="delete_draft"),
+    path("activity/", views.my_activity_view, name="my_activity"),
+    path("messages/", views.messaging_portal_view, name="messages"),
+]

@@ -73,6 +73,28 @@
           <i data-lucide="megaphone" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'announcements' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
           <span>Notice Board</span>
         </a>
+        {% if request.user.can_manage_comms and request.user.role != 'FINANCE_OFFICER' %}
+          <a href="{% url 'notifications:emails' %}"
+             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'emails' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+            <i data-lucide="mail" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'emails' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+            <span>Emails (Sent / Drafts)</span>
+          </a>
+        {% endif %}
+        <a href="{% url 'notifications:messages' %}"
+           class="flex items-center justify-between gap-2 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'messages' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <span class="flex items-center gap-2.5">
+            <i data-lucide="message-square" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'messages' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+            <span>Messaging Portal</span>
+          </span>
+          {% if unread_messages_count %}
+            <span class="px-1.5 py-0.5 rounded-md bg-teal-600 text-white text-[11px] font-bold leading-none">{{ unread_messages_count }}</span>
+          {% endif %}
+        </a>
+        <a href="{% url 'notifications:my_activity' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'my_activity' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="activity" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'my_activity' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>My Activity</span>
+        </a>
       </div>
 
       <div class="space-y-0.5">
@@ -162,6 +184,11 @@
       <a href="{% url 'hostels:rooms' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="door-open" class="w-4 h-4 text-slate-400"></i>Rooms &amp; Occupancy</a>
       <a href="{% url 'tenants:maintenance_list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i>Maintenance Issues</a>
       <a href="{% url 'hostels:announcements' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="megaphone" class="w-4 h-4 text-slate-400"></i>Notice Board</a>
+      {% if request.user.can_manage_comms and request.user.role != 'FINANCE_OFFICER' %}
+        <a href="{% url 'notifications:emails' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="mail" class="w-4 h-4 text-slate-400"></i>Emails (Sent / Drafts)</a>
+      {% endif %}
+      <a href="{% url 'notifications:messages' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="message-square" class="w-4 h-4 text-slate-400"></i>Messaging Portal</a>
+      <a href="{% url 'notifications:my_activity' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="activity" class="w-4 h-4 text-slate-400"></i>My Activity</a>
       <a href="{% url 'payments:monthly_statement' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-400"></i>Monthly Statement</a>
       <a href="{% url 'payments:analytics' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>Analytics &amp; Reports</a>
       <a href="{% url 'payments:expenses' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="trending-down" class="w-4 h-4 text-slate-400"></i>Hostel Expenses</a>
@@ -215,6 +242,9 @@
             {% elif request.resolver_match.url_name == 'expenses' %}Hostel Expenses
             {% elif request.resolver_match.url_name == 'rooms' %}Rooms &amp; Occupancy
             {% elif request.resolver_match.url_name == 'announcements' %}Notice Board
+            {% elif request.resolver_match.url_name == 'emails' %}Email Center
+            {% elif request.resolver_match.url_name == 'messages' %}Messaging Portal
+            {% elif request.resolver_match.url_name == 'my_activity' %}My Activity
             {% elif request.resolver_match.url_name == 'posters' %}QR Code Posters
             {% elif request.resolver_match.url_name == 'import_excel' %}Import Excel
             {% elif request.resolver_match.url_name == 'settings' %}Hostel Settings

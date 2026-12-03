@@ -18,6 +18,7 @@ urlpatterns = [
     path("tenants/", views.tenant_list_view, name="list"),
     path("tenants/send-reminders/", views.send_bulk_debtor_reminders_view, name="send_bulk_reminders"),
     path("tenant-accounts/", views.tenant_accounts_view, name="accounts"),
+    path("tenant-accounts/<uuid:pk>/update/", views.update_tenant_account_view, name="update_tenant_account"),
     path("tenant-accounts/<uuid:pk>/reset-password/", views.reset_tenant_password_view, name="reset_tenant_password"),
     path("tenant-accounts/<uuid:pk>/toggle/", views.toggle_tenant_account_view, name="toggle_tenant_account"),
     path("tenants/<uuid:pk>/", views.tenant_detail_view, name="detail"),

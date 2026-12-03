@@ -1,14 +1,20 @@
 from django.db.models import Q
 
+from apps.notifications.models import DirectMessage
 from apps.payments.models import OnlinePaymentAttempt
 from apps.tenants.models import MaintenanceRequest, RenewalDecision, SecretaryTask, Tenancy
 
 
 def topbar_notifications(request):
-    """Lightweight notification summary for the staff top navigation bar."""
+    """Lightweight notification summary for the staff top navigation bar and unread messages for all users."""
     user = getattr(request, "user", None)
-    if not user or not user.is_authenticated or getattr(user, "is_tenant", False):
+    if not user or not user.is_authenticated:
         return {}
+
+    unread_messages_count = DirectMessage.objects.filter(recipient=user, is_read=False).count()
+
+    if getattr(user, "is_tenant", False):
+        return {"unread_messages_count": unread_messages_count}
 
     unconfirmed_registrations = Tenancy.objects.filter(
         status=Tenancy.Status.ACTIVE,
@@ -83,6 +89,7 @@ def topbar_notifications(request):
         })
 
     return {
+        "unread_messages_count": unread_messages_count,
         "topbar_alert_count": reassigned_tasks + unconfirmed_registrations + pending_portal_payments + open_maintenance + pending_renewals + unset_leases,
         "topbar_alerts": items,
     }

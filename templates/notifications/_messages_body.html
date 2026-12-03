@@ -1,0 +1,99 @@
+<div class="space-y-5">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Messaging Portal</h1>
+    <p class="text-sm text-slate-500 mt-0.5">
+      {% if is_tenant_shell %}
+        Send and receive direct messages with Hostel Management.
+      {% elif request.user.role == 'FINANCE_OFFICER' %}
+        Coordinate directly with staff colleagues (Secretary, Admin, and Supervisor).
+      {% else %}
+        Direct messages with staff members and confirmed tenants.
+      {% endif %}
+    </p>
+  </div>
+
+  <div class="grid lg:grid-cols-12 gap-5 items-start">
+    <!-- Left Column: Start New Conversation + Inbox -->
+    <section class="lg:col-span-4 hf-card overflow-hidden">
+      <div class="p-4 border-b border-slate-200 space-y-2.5">
+        <label class="hf-label mb-0">Start Conversation</label>
+        <form method="get" class="flex gap-2">
+          <select name="with" onchange="if(this.value) this.form.submit()" class="hf-input h-9 text-xs flex-1">
+            <option value="">Select person...</option>
+            {% for c in contacts %}
+              <option value="{{ c.pk }}" {% if active_partner and active_partner.pk == c.pk %}selected{% endif %}>
+                {{ c.full_name }} ({{ c.get_role_display }})
+              </option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+
+      <div class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+        {% for conv in conversations %}
+          <a href="{% url 'notifications:messages' %}?with={{ conv.partner.pk }}"
+             class="block p-3.5 hover:bg-slate-50 transition-colors {% if active_partner and active_partner.pk == conv.partner.pk %}bg-teal-50/60 border-l-2 border-teal-700{% endif %}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm text-slate-900 truncate">{{ conv.partner.full_name }}</span>
+              {% if conv.unread %}
+                <span class="px-2 py-0.5 rounded-md bg-teal-700 text-white text-[11px] font-bold">{{ conv.unread }}</span>
+              {% endif %}
+            </div>
+            <p class="text-[11px] text-slate-500">{{ conv.partner.get_role_display }}</p>
+            <p class="text-xs text-slate-600 truncate mt-1">{{ conv.last_msg.body }}</p>
+          </a>
+        {% empty %}
+          <div class="p-6 text-center text-xs text-slate-500">
+            No conversations yet. Select someone above to send a message.
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Right Column: Active Thread & Reply Box -->
+    <section class="lg:col-span-8 hf-card flex flex-col min-h-[460px]">
+      {% if active_partner %}
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display font-bold text-slate-900 text-base">{{ active_partner.full_name }}</h2>
+            <p class="text-xs text-slate-500">{{ active_partner.get_role_display }}</p>
+          </div>
+        </div>
+
+        <div class="flex-1 p-5 space-y-3 max-h-[380px] overflow-y-auto bg-slate-50/40">
+          {% for m in thread_messages %}
+            <div class="flex {% if m.sender_id == request.user.id %}justify-end{% else %}justify-start{% endif %}">
+              <div class="max-w-[82%] rounded-lg px-4 py-2.5 text-sm border {% if m.sender_id == request.user.id %}bg-teal-700 text-white border-teal-700{% else %}bg-white text-slate-900 border-slate-200{% endif %}">
+                <p class="whitespace-pre-line">{{ m.body }}</p>
+                <p class="text-[10px] mt-1 {% if m.sender_id == request.user.id %}text-teal-100{% else %}text-slate-400{% endif %}">
+                  {{ m.sender.full_name }} · {{ m.created_at|date:"d M, H:i" }}
+                </p>
+              </div>
+            </div>
+          {% empty %}
+            <p class="text-center text-xs text-slate-500 py-10">
+              No messages yet with {{ active_partner.full_name }}. Write a message below to start!
+            </p>
+          {% endfor %}
+        </div>
+
+        <form method="post" class="p-4 border-t border-slate-200 flex items-end gap-2.5 bg-white">
+          {% csrf_token %}
+          <input type="hidden" name="recipient" value="{{ active_partner.pk }}">
+          <textarea name="body" rows="2" required placeholder="Type your message..."
+                    class="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 focus:outline-none"></textarea>
+          <button type="submit" class="hf-btn-primary h-10 px-4 shrink-0">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Send</span>
+          </button>
+        </form>
+      {% else %}
+        <div class="flex-1 flex flex-col items-center justify-center p-10 text-center text-sm text-slate-500 space-y-2">
+          <i data-lucide="message-square" class="w-8 h-8 text-slate-400"></i>
+          <p class="font-semibold text-slate-700">Select a contact to start messaging</p>
+          <p class="text-xs">Choose a person from the left panel to open or start a conversation.</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>

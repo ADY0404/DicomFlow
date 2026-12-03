@@ -1,0 +1,41 @@
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">My Activity</h1>
+      <p class="text-sm text-slate-500 mt-0.5">Your recent actions, sign-ins, payments, messages, and updates.</p>
+    </div>
+    <form method="get" class="inline-flex">
+      <select name="category" onchange="this.form.submit()" class="hf-input h-9 text-sm">
+        <option value="">All Categories</option>
+        {% for val, label in categories %}
+          <option value="{{ val }}" {% if selected_category == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <section class="hf-card overflow-hidden">
+    {% if logs %}
+      <div class="divide-y divide-slate-100">
+        {% for log in logs %}
+          <div class="p-4 flex flex-wrap items-start justify-between gap-3 hover:bg-slate-50/60">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ log.get_category_display }}</span>
+                <p class="font-semibold text-sm text-slate-900">{{ log.action }}</p>
+              </div>
+              {% if log.details %}
+                <p class="text-xs text-slate-600 mt-1">{{ log.details }}</p>
+              {% endif %}
+            </div>
+            <span class="text-xs text-slate-500 shrink-0">{{ log.created_at|date:"d M Y, H:i" }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="p-8 text-center text-sm text-slate-500">
+        No activity recorded yet. Your actions will appear here automatically.
+      </div>
+    {% endif %}
+  </section>
+</div>
