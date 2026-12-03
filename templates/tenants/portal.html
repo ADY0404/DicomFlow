@@ -16,9 +16,7 @@
            class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Messages</span>
-          {% if unread_messages_count %}
-            <span class="px-1.5 py-0.5 rounded-md bg-teal-700 text-white text-[10px] font-bold leading-none">{{ unread_messages_count }}</span>
-          {% endif %}
+          <span data-unread-msg-badge class="{% if not unread_messages_count %}hidden{% endif %} px-1.5 py-0.5 rounded-md bg-teal-700 text-white text-[10px] font-bold leading-none">{{ unread_messages_count|default:0 }}</span>
         </a>
         <a href="{% url 'notifications:my_activity' %}"
            class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">

@@ -1069,6 +1069,7 @@ def tenant_accounts_view(request):
     for t in (
         Tenancy.objects.filter(user__in=accounts)
         .select_related("room", "room__hostel")
+        .with_financials()
         .order_by("status", "-created_at")
     ):
         tenancies_by_user.setdefault(t.user_id, t)

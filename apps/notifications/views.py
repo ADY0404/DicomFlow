@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.db.models import Q
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -311,16 +311,23 @@ def messaging_portal_view(request):
     unread_chats_count = sum(1 for c in all_conversations if c["unread"] > 0)
     conversations = [c for c in all_conversations if c["unread"] > 0] if filter_tab == "unread" else all_conversations
 
-    # On desktop, default to the first conversation if none explicitly chosen
-    if not active_partner and conversations:
+    # On desktop, default to the first conversation only when NOT returning from Mark Unread
+    explicit_partner = bool(active_partner)
+    skip_autoselect = request.GET.get("unselected") == "1"
+    if not active_partner and conversations and not skip_autoselect:
         active_partner = conversations[0]["partner"]
 
     thread_messages = []
     if active_partner:
-        # Only mark as read if explicitly opened or on desktop default
-        DirectMessage.objects.filter(
-            sender=active_partner, recipient=request.user, is_read=False
-        ).update(is_read=True)
+        # Only mark messages as read when the user explicitly opens this conversation (?with=...)
+        if explicit_partner:
+            DirectMessage.objects.filter(
+                sender=active_partner, recipient=request.user, is_read=False
+            ).update(is_read=True)
+            if active_partner.id in conv_map:
+                conv_map[active_partner.id]["unread"] = 0
+                unread_chats_count = sum(1 for c in all_conversations if c["unread"] > 0)
+
         raw_thread = list(
             DirectMessage.objects.filter(
                 Q(sender=request.user, recipient=active_partner)
@@ -336,8 +343,6 @@ def messaging_portal_view(request):
             m.like_count = len(likes) if isinstance(likes, list) else 0
             m.user_liked = uid_str in likes if isinstance(likes, list) else False
             thread_messages.append(m)
-        if active_partner.id in conv_map:
-            conv_map[active_partner.id]["unread"] = 0
 
     handoffs_count = 0
     if not getattr(request.user, "is_tenant", False) and request.user.can_manage_comms and request.user.role != User.Role.FINANCE_OFFICER:
@@ -402,4 +407,16 @@ def mark_thread_unread_view(request, partner_pk):
         latest_incoming.is_read = False
         latest_incoming.save(update_fields=["is_read"])
         messages.info(request, "Conversation marked as unread.")
-    return redirect("notifications:messages")
+    return redirect(f"{reverse('notifications:messages')}?unselected=1")
+
+
+@login_required
+def notifications_poll_view(request):
+    """Lightweight JSON polling endpoint for live unread message counts, alerts, and PWA sound chimes."""
+    from apps.accounts.context_processors import topbar_notifications
+
+    data = topbar_notifications(request)
+    return JsonResponse({
+        "unread_messages": data.get("unread_messages_count", 0),
+        "alerts": data.get("topbar_alert_count", 0),
+    })

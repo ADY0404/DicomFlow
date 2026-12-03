@@ -12,4 +12,5 @@ urlpatterns = [
     path("messages/", views.messaging_portal_view, name="messages"),
     path("messages/<uuid:msg_pk>/react/", views.react_message_view, name="react_message"),
     path("messages/unread/<uuid:partner_pk>/", views.mark_thread_unread_view, name="mark_thread_unread"),
+    path("notifications/poll/", views.notifications_poll_view, name="poll"),
 ]

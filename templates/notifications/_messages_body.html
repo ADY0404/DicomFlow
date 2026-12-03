@@ -6,7 +6,7 @@
       <div class="flex items-center justify-between gap-2">
         <h1 class="font-display text-lg font-bold text-slate-900 dark:text-white">Messages</h1>
         <button type="button" onclick="toggleNewChatModal(true)"
-                class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors lg:hidden">
+                class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors lg:hidden">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span>New</span>
         </button>
@@ -23,12 +23,12 @@
       <!-- Filter Tabs: Chats / Handoffs / Unread -->
       <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
         <a href="{% url 'notifications:messages' %}?filter=all"
-           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors {% if filter_tab != 'unread' %}bg-emerald-600 text-white border-emerald-600{% else %}bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100{% endif %}">
+           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors {% if filter_tab != 'unread' %}bg-teal-700 text-white border-teal-700{% else %}bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100{% endif %}">
           <span>Chats</span>
           <span class="opacity-90">{{ total_chats_count }}</span>
         </a>
         <a href="{% url 'notifications:messages' %}?filter=unread"
-           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors {% if filter_tab == 'unread' %}bg-emerald-600 text-white border-emerald-600{% else %}bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100{% endif %}">
+           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border transition-colors {% if filter_tab == 'unread' %}bg-teal-700 text-white border-teal-700{% else %}bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100{% endif %}">
           <span>Unread</span>
           {% if unread_chats_count %}<span>{{ unread_chats_count }}</span>{% endif %}
         </a>
@@ -48,8 +48,8 @@
         <a href="{% url 'notifications:messages' %}?with={{ conv.partner.pk }}{% if filter_tab == 'unread' %}&filter=unread{% endif %}"
            data-conv-item
            data-search-text="{{ conv.partner.full_name|lower }} {{ conv.last_msg.body|lower }}"
-           class="flex items-center gap-3 px-4 py-3.5 transition-colors {% if active_partner and active_partner.pk == conv.partner.pk %}bg-emerald-50/80 dark:bg-emerald-950/40 border-l-2 border-emerald-600{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/70{% endif %}">
-          <span class="h-10 w-10 rounded-md bg-emerald-600 text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
+           class="flex items-center gap-3 px-4 py-3.5 transition-colors {% if active_partner and active_partner.pk == conv.partner.pk %}bg-teal-50/80 dark:bg-teal-950/40 border-l-2 border-teal-700{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/70{% endif %}">
+          <span class="h-10 w-10 rounded-md bg-teal-700 text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
             {{ conv.partner.initials }}
           </span>
           <div class="min-w-0 flex-1">
@@ -60,12 +60,12 @@
             <div class="flex items-center justify-between gap-2 mt-0.5">
               <p class="text-xs text-slate-600 dark:text-slate-400 truncate flex items-center gap-1">
                 {% if conv.last_msg.sender_id == request.user.id %}
-                  <i data-lucide="check-check" class="w-3.5 h-3.5 shrink-0 {% if conv.last_msg.is_read %}text-sky-500{% else %}text-slate-400{% endif %}"></i>
+                  <i data-lucide="check-check" class="w-3.5 h-3.5 shrink-0 {% if conv.last_msg.is_read %}text-teal-600{% else %}text-slate-400{% endif %}"></i>
                 {% endif %}
                 <span class="truncate">{{ conv.last_msg.body }}</span>
               </p>
               {% if conv.unread %}
-                <span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold shrink-0 leading-none">{{ conv.unread }}</span>
+                <span class="px-1.5 py-0.5 rounded-md bg-teal-700 text-white text-[10px] font-bold shrink-0 leading-none">{{ conv.unread }}</span>
               {% endif %}
             </div>
           </div>
@@ -81,7 +81,7 @@
     <!-- Floating + New Chat Button (Desktop + Mobile bottom-right of left pane) -->
     <button type="button" onclick="toggleNewChatModal(true)"
             aria-label="Start new conversation" title="Start new conversation"
-            class="absolute bottom-4 right-4 h-11 w-11 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-md flex items-center justify-center transition-colors">
+            class="absolute bottom-4 right-4 h-11 w-11 rounded-md bg-teal-700 hover:bg-teal-800 text-white shadow-md flex items-center justify-center transition-colors">
       <i data-lucide="plus" class="w-5 h-5"></i>
     </button>
 
@@ -128,7 +128,7 @@
              aria-label="Back to conversations">
             <i data-lucide="arrow-left" class="w-5 h-5"></i>
           </a>
-          <span class="h-9 w-9 rounded-md bg-emerald-600 text-white font-display font-bold text-xs flex items-center justify-center shrink-0">
+          <span class="h-9 w-9 rounded-md bg-teal-700 text-white font-display font-bold text-xs flex items-center justify-center shrink-0">
             {{ active_partner.initials }}
           </span>
           <div class="min-w-0">
@@ -150,12 +150,12 @@
         {% for m in thread_messages %}
           <div class="flex flex-col {% if m.sender_id == request.user.id %}items-end{% else %}items-start{% endif %}">
             <div class="max-w-[85%] sm:max-w-[72%] rounded-lg px-4 py-2.5 text-sm shadow-sm
-              {% if m.sender_id == request.user.id %}bg-emerald-600 text-white{% else %}bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700{% endif %}">
+              {% if m.sender_id == request.user.id %}bg-teal-700 text-white{% else %}bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700{% endif %}">
               <p class="whitespace-pre-line break-words leading-relaxed">{{ m.body }}</p>
-              <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[11px] {% if m.sender_id == request.user.id %}text-emerald-100{% else %}text-slate-400{% endif %}">
+              <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[11px] {% if m.sender_id == request.user.id %}text-teal-100{% else %}text-slate-400{% endif %}">
                 <span>{{ m.created_at|date:"M j, Y, g:i A" }}</span>
                 {% if m.sender_id == request.user.id %}
-                  <i data-lucide="check-check" class="w-3.5 h-3.5 {% if m.is_read %}text-white{% else %}text-emerald-200/70{% endif %}"></i>
+                  <i data-lucide="check-check" class="w-3.5 h-3.5 {% if m.is_read %}text-white{% else %}text-teal-200/70{% endif %}"></i>
                 {% endif %}
               </div>
             </div>
@@ -166,7 +166,7 @@
               <input type="hidden" name="reaction" value="like">
               <button type="submit"
                       class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition-colors
-                        {% if m.user_liked %}bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300{% elif m.like_count > 0 %}bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300{% else %}bg-transparent border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 dark:hover:bg-slate-800{% endif %}"
+                        {% if m.user_liked %}bg-teal-50 dark:bg-teal-950/60 border-teal-600 text-teal-800 dark:text-teal-300{% elif m.like_count > 0 %}bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300{% else %}bg-transparent border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 dark:hover:bg-slate-800{% endif %}"
                       title="React with thumbs up">
                 <i data-lucide="thumbs-up" class="w-3 h-3"></i>
                 {% if m.like_count > 0 %}<span>{{ m.like_count }}</span>{% endif %}
@@ -194,16 +194,16 @@
           <input type="hidden" name="recipient" value="{{ active_partner.pk }}">
           <textarea id="msg-body-input" name="body" rows="1" required placeholder="Type a message..."
                     onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); this.form.submit(); }"
-                    class="flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none resize-none"></textarea>
+                    class="flex-1 min-w-0 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 focus:outline-none resize-none"></textarea>
           <button type="submit" aria-label="Send message"
-                  class="h-10 w-10 shrink-0 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors">
+                  class="h-10 w-10 shrink-0 rounded-md bg-teal-700 hover:bg-teal-800 text-white flex items-center justify-center transition-colors">
             <i data-lucide="send" class="w-4 h-4"></i>
           </button>
         </form>
       </div>
     {% else %}
       <div class="flex-1 flex flex-col items-center justify-center p-10 text-center text-sm text-slate-500 space-y-3">
-        <span class="h-12 w-12 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+        <span class="h-12 w-12 rounded-md bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 flex items-center justify-center">
           <i data-lucide="message-square" class="w-6 h-6"></i>
         </span>
         <div>

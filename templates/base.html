@@ -57,6 +57,90 @@
     window.addEventListener('online', syncOnlineBanner);
     window.addEventListener('offline', syncOnlineBanner);
     syncOnlineBanner();
+
+    // Live PWA Notification Indicators, App Badge & Subtle Two-Tone Sound Chime
+    (function initLiveNotifications() {
+      const isAuthed = {% if request.user.is_authenticated %}true{% else %}false{% endif %};
+      if (!isAuthed) return;
+
+      let prevMsgs = {{ unread_messages_count|default:0 }};
+      let prevAlerts = {{ topbar_alert_count|default:0 }};
+
+      function isSoundEnabled() {
+        try { return localStorage.getItem('hf-sound') !== 'off'; } catch (e) { return true; }
+      }
+      window.toggleNotifSound = function () {
+        const next = isSoundEnabled() ? 'off' : 'on';
+        try { localStorage.setItem('hf-sound', next); } catch (e) {}
+        syncSoundLabels();
+        if (next === 'on') playNotificationChime();
+      };
+      function syncSoundLabels() {
+        const on = isSoundEnabled();
+        document.querySelectorAll('[data-sound-label]').forEach((el) => {
+          el.textContent = on ? 'Sound: On' : 'Sound: Muted';
+        });
+      }
+      function playNotificationChime() {
+        if (!isSoundEnabled()) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const now = ctx.currentTime;
+          [[880, 0, 0.14], [1174.66, 0.14, 0.2]].forEach(([freq, delay, dur]) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + delay);
+            gain.gain.setValueAtTime(0.001, now + delay);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + delay + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + delay);
+            osc.stop(now + delay + dur + 0.02);
+          });
+        } catch (e) {}
+      }
+      function updateBadges(msgs, alerts) {
+        document.querySelectorAll('[data-unread-msg-badge]').forEach((el) => {
+          el.textContent = msgs;
+          el.classList.toggle('hidden', msgs <= 0);
+        });
+        document.querySelectorAll('[data-alert-bell-badge]').forEach((el) => {
+          el.textContent = alerts;
+          el.classList.toggle('hidden', alerts <= 0);
+        });
+        const total = msgs + alerts;
+        if (navigator.setAppBadge && total > 0) {
+          navigator.setAppBadge(total).catch(() => {});
+        } else if (navigator.clearAppBadge && total === 0) {
+          navigator.clearAppBadge().catch(() => {});
+        }
+      }
+
+      syncSoundLabels();
+      updateBadges(prevMsgs, prevAlerts);
+
+      async function poll() {
+        if (document.hidden || !navigator.onLine) return;
+        try {
+          const res = await fetch('/notifications/poll/', { credentials: 'same-origin' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const nextMsgs = Number(data.unread_messages || 0);
+          const nextAlerts = Number(data.alerts || 0);
+          if (nextMsgs > prevMsgs || nextAlerts > prevAlerts) {
+            playNotificationChime();
+          }
+          prevMsgs = nextMsgs;
+          prevAlerts = nextAlerts;
+          updateBadges(nextMsgs, nextAlerts);
+        } catch (e) {}
+      }
+      setInterval(poll, 25000);
+    })();
   </script>
 </body>
 </html>
