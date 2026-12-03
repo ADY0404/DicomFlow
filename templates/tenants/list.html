@@ -1,11 +1,11 @@
 {% extends "app_base.html" %}
-{% block title %}Tenants and Debtors | HostelFlow{% endblock %}
+{% block title %}Debtors | HostelFlow{% endblock %}
 {% block content %}
 <div class="space-y-5">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="font-display text-2xl font-bold text-slate-900">Tenants and Debtors</h1>
-      <p class="text-xs text-slate-500 mt-0.5">Unified resident directory and rent balance tracking across all hostels</p>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Debtors</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Resident rent balances, overdue tracking, and payment follow-ups across all hostels</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       {% if request.user.can_manage_comms and request.user.role != 'FINANCE_OFFICER' %}

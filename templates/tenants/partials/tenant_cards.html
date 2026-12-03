@@ -1,141 +1,118 @@
 {% load humanize %}
 {% if tenancies %}
-  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+  <div class="space-y-3">
     {% for t in tenancies %}
-      <article class="hf-card overflow-hidden flex flex-col justify-between">
-        <!-- Top Identity & Status Badges -->
-        <div class="p-4 sm:p-5 space-y-3.5">
-          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-            <div class="flex items-center gap-3 min-w-0">
-              {% if t.profile_picture %}
-                <img src="{{ t.profile_picture.url }}" alt="{{ t.full_name }}"
-                     class="h-11 w-11 rounded-lg object-cover border border-slate-200 shrink-0">
-              {% else %}
-                <span class="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-teal-700 text-white font-display text-xs font-bold shrink-0">
-                  {{ t.initials }}
-                </span>
-              {% endif %}
-              <div class="min-w-0">
-                <a href="{% url 'tenants:detail' t.pk %}" class="font-display font-bold text-base text-slate-900 hover:text-teal-700 block truncate">
-                  {{ t.full_name }}
-                </a>
-                <p class="text-xs text-slate-500 mt-0.5 truncate">
-                  {{ t.room.hostel.name }}
-                  {% if t.room.floor %}· {{ t.room.get_floor_display }}{% endif %}
-                  · Room {{ t.room.room_number }}
-                </p>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-              {% if not t.is_confirmed or not t.user_id %}
-                <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Pending Confirm</span>
-              {% endif %}
-              {% if t.payment_status == 'Completed' %}
-                <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Paid in Full</span>
+      <!-- Clean Full-Width Rectangular Debtor Card -->
+      <article class="hf-card px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-teal-600/50 transition-colors">
+        <!-- Left: Avatar, Name, Room & Badges -->
+        <div class="flex items-center gap-3.5 min-w-0 lg:w-[34%] shrink-0">
+          {% if t.profile_picture %}
+            <img src="{{ t.profile_picture.url }}" alt="{{ t.full_name }}"
+                 class="h-11 w-11 rounded-md object-cover border border-slate-200 shrink-0">
+          {% else %}
+            <span class="inline-flex h-11 w-11 items-center justify-center rounded-md bg-teal-700 text-white font-display text-xs font-bold shrink-0">
+              {{ t.initials }}
+            </span>
+          {% endif %}
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <a href="{% url 'tenants:detail' t.pk %}" class="font-display font-bold text-base text-slate-900 hover:text-teal-700 truncate">
+                {{ t.full_name }}
+              </a>
+              {% if t.is_overdue %}
+                <span class="hf-badge bg-red-600 text-white border-red-600">Overdue</span>
+              {% elif t.payment_status == 'Completed' %}
+                <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Paid</span>
               {% elif t.payment_status == 'Partial' %}
                 <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Partial</span>
               {% else %}
                 <span class="hf-badge bg-red-50 text-red-700 border-red-200">Not Paid</span>
               {% endif %}
-              {% if t.is_overdue %}
-                <span class="hf-badge bg-red-600 text-white border-red-600">Overdue</span>
-              {% elif t.is_expiring_soon %}
-                <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">{{ t.days_remaining }}d left</span>
-              {% elif not t.end_date %}
-                <span class="hf-badge bg-slate-100 text-slate-600 border-slate-200">Dates Pending</span>
+              {% if not t.is_confirmed or not t.user_id %}
+                <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Unconfirmed</span>
               {% endif %}
             </div>
-          </div>
-
-          <!-- Rent Progress & Financial Strip -->
-          <div class="rounded-md bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 tabular-nums">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="text-slate-600">
-                Rent Paid: <strong class="text-slate-900">GH₵ {{ t.amount_paid|floatformat:2|intcomma }}</strong> / GH₵ {{ t.amount_due|floatformat:2|intcomma }}
-              </span>
-              <span class="font-bold {% if t.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
-                Balance: GH₵ {{ t.balance|floatformat:2|intcomma }}
-              </span>
-            </div>
-            <div class="h-2 w-full bg-slate-200 rounded-md overflow-hidden">
-              <div class="h-full {% if t.balance <= 0 %}bg-emerald-600{% elif t.amount_paid > 0 %}bg-teal-600{% else %}bg-red-500{% endif %}"
-                   style="width: {{ t.progress_pct }}%"></div>
-            </div>
-            {% if t.deposit_due > 0 or t.damage_billed > 0 %}
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                {% if t.deposit_balance > 0 %}
-                  <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">
-                    Deposit Due: GH₵ {{ t.deposit_balance|floatformat:2|intcomma }}
-                  </span>
-                {% elif t.deposit_due > 0 %}
-                  <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">
-                    Deposit Paid (GH₵ {{ t.deposit_due|floatformat:0|intcomma }})
-                  </span>
-                {% endif %}
-                {% if t.damage_balance_total > 0 %}
-                  <span class="hf-badge bg-red-50 text-red-700 border-red-200">
-                    Inspection Bill: GH₵ {{ t.damage_balance_total|floatformat:2|intcomma }}
-                  </span>
-                {% elif t.damage_billed > 0 %}
-                  <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">
-                    Inspection Cleared
-                  </span>
-                {% endif %}
-              </div>
-            {% endif %}
+            <p class="text-xs text-slate-500 truncate">
+              {{ t.room.hostel.name }}
+              {% if t.room.floor %}· {{ t.room.get_floor_display }}{% endif %}
+              · Room {{ t.room.room_number }}
+              {% if t.is_expiring_soon %} · {{ t.days_remaining }}d left{% elif not t.end_date %} · Dates Pending{% endif %}
+            </p>
           </div>
         </div>
 
-        <!-- Bottom Action Bar -->
-        <div class="px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <a href="{% url 'tenants:detail' t.pk %}" class="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:underline">
-            <span>View Full Profile</span>
-            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-          </a>
-          <div class="flex flex-wrap items-center gap-2">
-            {% if request.user.role == 'FINANCE_OFFICER' or not request.user.can_manage_comms %}
-              {% if t.balance > 0 or t.deposit_balance > 0 or t.damage_balance_total > 0 %}
-                <form method="post" action="{% url 'tenants:reassign_secretary' t.pk %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{% url 'tenants:list' %}">
-                  <button type="submit"
-                          class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">
-                    <i data-lucide="forward" class="w-3.5 h-3.5"></i>
-                    <span>Reassign</span>
-                  </button>
-                </form>
-              {% endif %}
-            {% else %}
-              {% if t.email and t.balance > 0 or t.email and t.deposit_balance > 0 or t.email and t.damage_balance_total > 0 %}
-                <form method="post" action="{% url 'tenants:send_email_reminder' t.pk %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{% url 'tenants:list' %}">
-                  <button type="submit" class="hf-btn-secondary h-8 px-2.5 text-xs">
-                    <i data-lucide="mail" class="w-3.5 h-3.5"></i>
-                    <span>Email</span>
-                  </button>
-                </form>
-              {% endif %}
-              {% if t.wa_url %}
-                <a href="{{ t.wa_url }}" target="_blank" rel="noopener"
-                   class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-[#25D366] hover:bg-[#1fb85a] text-white text-xs font-bold transition">
-                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
-                  <span>WhatsApp</span>
-                </a>
-              {% endif %}
-            {% endif %}
-            <a href="{% url 'payments:create' %}?tenancy={{ t.pk }}" class="hf-btn-primary h-8 px-3 text-xs">
-              <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
-              <span>Record Pay</span>
-            </a>
+        <!-- Center: Horizontal Financial Bar -->
+        <div class="flex-1 min-w-0 lg:px-4 lg:border-x border-slate-200 space-y-2 tabular-nums">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600">
+              Paid <strong class="text-slate-900">GH₵ {{ t.amount_paid|floatformat:2|intcomma }}</strong> / GH₵ {{ t.amount_due|floatformat:2|intcomma }}
+            </span>
+            <span class="font-bold text-sm {% if t.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
+              Bal: GH₵ {{ t.balance|floatformat:2|intcomma }}
+            </span>
           </div>
+          <div class="h-1.5 w-full bg-slate-200 rounded-md overflow-hidden">
+            <div class="h-full {% if t.balance <= 0 %}bg-emerald-600{% elif t.amount_paid > 0 %}bg-teal-600{% else %}bg-red-500{% endif %}"
+                 style="width: {{ t.progress_pct }}%"></div>
+          </div>
+          {% if t.deposit_balance > 0 or t.damage_balance_total > 0 %}
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              {% if t.deposit_balance > 0 %}
+                <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Deposit Due: GH₵ {{ t.deposit_balance|floatformat:2|intcomma }}</span>
+              {% endif %}
+              {% if t.damage_balance_total > 0 %}
+                <span class="hf-badge bg-red-50 text-red-700 border-red-200">Inspection: GH₵ {{ t.damage_balance_total|floatformat:2|intcomma }}</span>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- Right: Compact Action Row -->
+        <div class="flex flex-wrap items-center lg:justify-end gap-2 shrink-0">
+          <a href="{% url 'tenants:detail' t.pk %}" class="hf-btn-secondary h-8 px-2.5 text-xs">
+            <span>Profile</span>
+          </a>
+          {% if request.user.role == 'FINANCE_OFFICER' or not request.user.can_manage_comms %}
+            {% if t.balance > 0 or t.deposit_balance > 0 or t.damage_balance_total > 0 %}
+              <form method="post" action="{% url 'tenants:reassign_secretary' t.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'tenants:list' %}">
+                <button type="submit"
+                        class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">
+                  <i data-lucide="forward" class="w-3.5 h-3.5"></i>
+                  <span>Reassign</span>
+                </button>
+              </form>
+            {% endif %}
+          {% else %}
+            {% if t.email and t.balance > 0 or t.email and t.deposit_balance > 0 or t.email and t.damage_balance_total > 0 %}
+              <form method="post" action="{% url 'tenants:send_email_reminder' t.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'tenants:list' %}">
+                <button type="submit" class="hf-btn-secondary h-8 px-2.5 text-xs">
+                  <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+                  <span>Email</span>
+                </button>
+              </form>
+            {% endif %}
+            {% if t.wa_url %}
+              <a href="{{ t.wa_url }}" target="_blank" rel="noopener"
+                 class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-[#25D366] hover:bg-[#1fb85a] text-white text-xs font-bold transition">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                <span>WhatsApp</span>
+              </a>
+            {% endif %}
+          {% endif %}
+          <a href="{% url 'payments:create' %}?tenancy={{ t.pk }}" class="hf-btn-primary h-8 px-3 text-xs">
+            <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+            <span>Pay</span>
+          </a>
         </div>
       </article>
     {% endfor %}
   </div>
 {% else %}
   <div class="hf-card p-10 text-center text-sm text-slate-500">
-    No tenants match your current filter.
+    No debtors or residents match your current filter.
   </div>
 {% endif %}
