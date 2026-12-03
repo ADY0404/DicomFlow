@@ -235,20 +235,27 @@
       }
 
       let skelTimer = null;
+      let safetyTimer = null;
 
-      function startLoading(targetPath) {
+      function startProgressOnly() {
         const bar = document.getElementById('hf-progress-bar');
         if (bar) bar.classList.add('active');
+        clearTimeout(safetyTimer);
+        safetyTimer = setTimeout(stopLoading, 3500);
+      }
+      function startBoostSkeleton(targetPath) {
+        startProgressOnly();
         clearTimeout(skelTimer);
         skelTimer = setTimeout(() => {
           const overlay = document.getElementById('hf-content-skeleton');
           if (!overlay) return;
           overlay.innerHTML = '<div class="max-w-[1440px] mx-auto">' + buildPageSkeleton(targetPath || window.location.pathname) + '</div>';
           overlay.classList.remove('hidden');
-        }, 220);
+        }, 240);
       }
       function stopLoading() {
         clearTimeout(skelTimer);
+        clearTimeout(safetyTimer);
         const bar = document.getElementById('hf-progress-bar');
         const overlay = document.getElementById('hf-content-skeleton');
         if (bar) bar.classList.remove('active');
@@ -267,14 +274,14 @@
           const u = new URL(a.href, window.location.origin);
           if (u.origin === window.location.origin && !u.pathname.startsWith('/exports/')) {
             if (typeof toggleMobileDrawer === 'function') toggleMobileDrawer(false);
-            startLoading(u.pathname);
+            startProgressOnly();
           }
         } catch (err) {}
       });
       document.addEventListener('htmx:beforeRequest', (e) => {
         if (e.detail && e.detail.boosted) {
           const targetPath = e.detail.requestConfig?.path || window.location.pathname;
-          startLoading(targetPath);
+          startBoostSkeleton(targetPath);
         }
       });
       ['htmx:afterSettle', 'htmx:historyRestore', 'htmx:responseError', 'htmx:sendError'].forEach((evt) => {
@@ -285,6 +292,11 @@
       });
       window.addEventListener('pageshow', stopLoading);
       window.addEventListener('popstate', stopLoading);
+      window.addEventListener('focus', stopLoading);
+      window.addEventListener('beforeunload', stopLoading);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) stopLoading();
+      });
     })();
 
     // Live Role-Aware Updates, PWA Badges, Sound Chime & Web Push (VAPID)

@@ -12,18 +12,6 @@
         <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">HostelFlow</span>
       </a>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {% if tenancy %}
-          <a href="{% url 'tenants:lease_agreement' tenancy.pk %}"
-             class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
-            <i data-lucide="file-signature" class="w-3.5 h-3.5"></i>
-            <span class="hidden md:inline">Lease</span>
-          </a>
-          <a href="{% url 'tenants:inventory' tenancy.pk %}"
-             class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
-            <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
-            <span class="hidden md:inline">Inventory</span>
-          </a>
-        {% endif %}
         <a href="{% url 'notifications:messages' %}"
            class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>

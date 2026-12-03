@@ -300,11 +300,33 @@ html.dark .hf-heat-4 { background-color: #2dd4bf; }
   html,
   html.dark,
   body,
-  html.dark body {
+  html.dark body,
+  main,
+  html.dark main,
+  #workspace-shell,
+  html.dark #workspace-shell,
+  .bg-\[\#f6f8fa\],
+  html.dark .bg-\[\#f6f8fa\],
+  .bg-slate-50,
+  html.dark .bg-slate-50,
+  .bg-slate-950,
+  html.dark .bg-slate-950 {
     background: #ffffff !important;
+    background-color: #ffffff !important;
     color: #0f172a !important;
+    min-height: 0 !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  .hf-report-sheet,
+  html.dark .hf-report-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
   }
 
   html.dark .bg-white,
