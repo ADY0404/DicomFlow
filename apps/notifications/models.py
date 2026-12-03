@@ -130,6 +130,7 @@ class DirectMessage(models.Model):
     )
     body = models.TextField()
     is_read = models.BooleanField(default=False, db_index=True)
+    reactions = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:

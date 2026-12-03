@@ -1116,6 +1116,18 @@ class Phase1And2Tests(TestCase):
         self.assertContains(msg_resp, "Hello Secretary, quick question!")
         self.assertEqual(DirectMessage.objects.filter(sender=tenant_user, recipient=secretary).count(), 1)
 
+        # Reaction toggle & Mark Unread on Messaging Portal
+        dm = DirectMessage.objects.get(sender=tenant_user, recipient=secretary)
+        self.client.force_login(secretary)
+        self.client.post(reverse("notifications:react_message", args=[dm.pk]), {"reaction": "like"})
+        dm.refresh_from_db()
+        self.assertIn(str(secretary.id), dm.reactions.get("like", []))
+
+        self.client.post(reverse("notifications:mark_thread_unread", args=[tenant_user.pk]))
+        dm.refresh_from_db()
+        self.assertFalse(dm.is_read)
+
+        self.client.force_login(tenant_user)
         act_resp = self.client.get(reverse("notifications:my_activity"))
         self.assertEqual(act_resp.status_code, 200)
         self.assertContains(act_resp, "Sent message to Secretary Mail")

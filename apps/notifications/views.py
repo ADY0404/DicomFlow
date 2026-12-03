@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from apps.hostels.models import Hostel
 from apps.notifications.models import ActivityLog, DirectMessage, EmailMessage, log_activity
-from apps.tenants.models import Tenancy
+from apps.tenants.models import SecretaryTask, Tenancy
 
 User = get_user_model()
 
@@ -245,11 +245,18 @@ def _allowed_message_contacts(user):
     return qs.order_by("role", "full_name")
 
 
+def _user_initials(full_name: str) -> str:
+    parts = [p[0].upper() for p in (full_name or "").split() if p]
+    return "".join(parts[:2]) or "U"
+
+
 @login_required
 def messaging_portal_view(request):
-    """Direct messaging portal for all roles (staff and tenants)."""
+    """Direct messaging portal for all roles (staff and tenants) with search, filters, reactions, and mobile split-view."""
     contacts = list(_allowed_message_contacts(request.user))
     allowed_ids = {c.id for c in contacts}
+    for c in contacts:
+        c.initials = _user_initials(c.full_name)
 
     if request.method == "POST":
         recipient_id = request.POST.get("recipient", "").strip()
@@ -275,8 +282,10 @@ def messaging_portal_view(request):
         )
         return redirect(f"{reverse('notifications:messages')}?with={recipient.pk}")
 
+    filter_tab = request.GET.get("filter", "all")
     selected_id = request.GET.get("with", "").strip()
     active_partner = next((c for c in contacts if str(c.id) == selected_id), None)
+    mobile_thread_open = bool(active_partner)
 
     # Build conversation list with latest message & unread count
     all_my_msgs = list(
@@ -289,6 +298,7 @@ def messaging_portal_view(request):
         partner = m.recipient if m.sender_id == request.user.id else m.sender
         if partner.id not in allowed_ids:
             continue
+        partner.initials = _user_initials(partner.full_name)
         entry = conv_map.setdefault(
             partner.id,
             {"partner": partner, "last_msg": m, "unread": 0},
@@ -296,16 +306,22 @@ def messaging_portal_view(request):
         if m.recipient_id == request.user.id and not m.is_read:
             entry["unread"] += 1
 
-    conversations = list(conv_map.values())
+    all_conversations = list(conv_map.values())
+    total_chats_count = len(all_conversations)
+    unread_chats_count = sum(1 for c in all_conversations if c["unread"] > 0)
+    conversations = [c for c in all_conversations if c["unread"] > 0] if filter_tab == "unread" else all_conversations
+
+    # On desktop, default to the first conversation if none explicitly chosen
     if not active_partner and conversations:
         active_partner = conversations[0]["partner"]
 
     thread_messages = []
     if active_partner:
+        # Only mark as read if explicitly opened or on desktop default
         DirectMessage.objects.filter(
             sender=active_partner, recipient=request.user, is_read=False
         ).update(is_read=True)
-        thread_messages = list(
+        raw_thread = list(
             DirectMessage.objects.filter(
                 Q(sender=request.user, recipient=active_partner)
                 | Q(sender=active_partner, recipient=request.user)
@@ -313,8 +329,19 @@ def messaging_portal_view(request):
             .select_related("sender", "recipient")
             .order_by("created_at")
         )
+        uid_str = str(request.user.id)
+        for m in raw_thread:
+            rx = m.reactions if isinstance(m.reactions, dict) else {}
+            likes = rx.get("like", [])
+            m.like_count = len(likes) if isinstance(likes, list) else 0
+            m.user_liked = uid_str in likes if isinstance(likes, list) else False
+            thread_messages.append(m)
         if active_partner.id in conv_map:
             conv_map[active_partner.id]["unread"] = 0
+
+    handoffs_count = 0
+    if not getattr(request.user, "is_tenant", False) and request.user.can_manage_comms and request.user.role != User.Role.FINANCE_OFFICER:
+        handoffs_count = SecretaryTask.objects.filter(status=SecretaryTask.Status.OPEN).count()
 
     is_tenant = getattr(request.user, "is_tenant", False)
     return render(
@@ -324,8 +351,55 @@ def messaging_portal_view(request):
             "contacts": contacts,
             "conversations": conversations,
             "active_partner": active_partner,
+            "mobile_thread_open": mobile_thread_open,
             "thread_messages": thread_messages,
+            "filter_tab": filter_tab,
+            "total_chats_count": total_chats_count,
+            "unread_chats_count": unread_chats_count,
+            "handoffs_count": handoffs_count,
             "is_tenant_shell": is_tenant,
             "base_template": "base.html" if is_tenant else "app_base.html",
         },
     )
+
+
+@login_required
+@require_POST
+def react_message_view(request, msg_pk):
+    msg = get_object_or_404(
+        DirectMessage,
+        Q(sender=request.user) | Q(recipient=request.user),
+        pk=msg_pk,
+    )
+    reaction_key = request.POST.get("reaction", "like")
+    if reaction_key not in ("like",):
+        reaction_key = "like"
+
+    rx = dict(msg.reactions) if isinstance(msg.reactions, dict) else {}
+    users = list(rx.get(reaction_key, []))
+    uid_str = str(request.user.id)
+    if uid_str in users:
+        users.remove(uid_str)
+    else:
+        users.append(uid_str)
+    rx[reaction_key] = users
+    msg.reactions = rx
+    msg.save(update_fields=["reactions"])
+
+    partner_id = msg.recipient_id if msg.sender_id == request.user.id else msg.sender_id
+    return redirect(f"{reverse('notifications:messages')}?with={partner_id}")
+
+
+@login_required
+@require_POST
+def mark_thread_unread_view(request, partner_pk):
+    latest_incoming = (
+        DirectMessage.objects.filter(sender_id=partner_pk, recipient=request.user)
+        .order_by("-created_at")
+        .first()
+    )
+    if latest_incoming:
+        latest_incoming.is_read = False
+        latest_incoming.save(update_fields=["is_read"])
+        messages.info(request, "Conversation marked as unread.")
+    return redirect("notifications:messages")

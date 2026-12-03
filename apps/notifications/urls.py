@@ -10,4 +10,6 @@ urlpatterns = [
     path("emails/<uuid:pk>/delete/", views.delete_draft_email_view, name="delete_draft"),
     path("activity/", views.my_activity_view, name="my_activity"),
     path("messages/", views.messaging_portal_view, name="messages"),
+    path("messages/<uuid:msg_pk>/react/", views.react_message_view, name="react_message"),
+    path("messages/unread/<uuid:partner_pk>/", views.mark_thread_unread_view, name="mark_thread_unread"),
 ]

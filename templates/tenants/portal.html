@@ -2,42 +2,42 @@
 {% load humanize %}
 {% block title %}Tenant Portal | HostelFlow{% endblock %}
 {% block body %}
-<div class="min-h-screen bg-[#f6f8fa] flex flex-col">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-    <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
-      <a href="{% url 'tenants:portal' %}" class="flex items-center gap-2.5">
-        <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white">
+<div class="min-h-[100dvh] bg-[#f6f8fa] flex flex-col overflow-x-hidden">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
+      <a href="{% url 'tenants:portal' %}" class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white shrink-0">
           <i data-lucide="building-2" class="w-4 h-4"></i>
         </span>
-        <span class="font-display font-bold text-slate-900">HostelFlow Portal</span>
+        <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">HostelFlow</span>
       </a>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <a href="{% url 'notifications:messages' %}"
-           class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold transition-colors">
+           class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
-          <span>Messages</span>
+          <span class="hidden sm:inline">Messages</span>
           {% if unread_messages_count %}
             <span class="px-1.5 py-0.5 rounded-md bg-teal-700 text-white text-[10px] font-bold leading-none">{{ unread_messages_count }}</span>
           {% endif %}
         </a>
         <a href="{% url 'notifications:my_activity' %}"
-           class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold transition-colors">
+           class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
           <i data-lucide="activity" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">My Activity</span>
+          <span class="hidden sm:inline">Activity</span>
         </a>
         <form method="post" action="{% url 'logout' %}" onsubmit="if (window.caches) { caches.delete('hostelflow-pages-v2'); }">
           {% csrf_token %}
           <input type="hidden" name="next" value="{% url 'tenants:portal_login' %}">
-          <button type="submit" class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-1.5 text-xs font-semibold transition-colors">
+          <button type="submit" class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-3 py-1.5 text-xs font-semibold transition-colors">
             <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            <span>Sign Out</span>
+            <span class="hidden sm:inline">Sign Out</span>
           </button>
         </form>
       </div>
     </div>
   </header>
 
-  <main class="max-w-3xl w-full mx-auto px-4 py-7 flex-1 space-y-6">
+  <main class="max-w-3xl w-full mx-auto px-3 sm:px-4 py-5 sm:py-7 flex-1 space-y-5 min-w-0">
     {% if lookup_error %}
       <div class="rounded-md bg-red-50 border border-red-200 p-4 text-sm text-red-800">{{ lookup_error }}</div>
     {% endif %}
