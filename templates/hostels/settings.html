@@ -5,13 +5,19 @@
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="font-display text-2xl font-bold text-slate-900">Hostel and Staff Settings</h1>
-      <p class="text-xs text-slate-500 mt-0.5">Configure hostels, add single or bulk rooms, manage role permissions, and administer staff accounts.</p>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Hostel Settings</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Configure hostels, default security deposits, and add single or bulk rooms.</p>
     </div>
-    <a href="{% url 'hostels:rooms' %}" class="hf-btn-secondary">
-      <i data-lucide="door-open" class="w-4 h-4"></i>
-      <span>View All Rooms ({{ rooms.count }})</span>
-    </a>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'hostels:staff_rbac' %}" class="hf-btn-secondary">
+        <i data-lucide="shield-check" class="w-4 h-4"></i>
+        <span>Staff &amp; RBAC</span>
+      </a>
+      <a href="{% url 'hostels:rooms' %}" class="hf-btn-secondary">
+        <i data-lucide="door-open" class="w-4 h-4"></i>
+        <span>View All Rooms ({{ rooms.count }})</span>
+      </a>
+    </div>
   </div>
 
   <!-- Quick Access Card Buttons -->
@@ -35,16 +41,6 @@
             class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
       <i data-lucide="door-open" class="w-3.5 h-3.5"></i>
       <span>Single Room</span>
-    </button>
-    <button type="button" id="sec-btn-group-rbac" onclick="showSettingsSection('group-rbac')"
-            class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
-      <i data-lucide="shield" class="w-3.5 h-3.5"></i>
-      <span>Group RBAC</span>
-    </button>
-    <button type="button" id="sec-btn-staff" onclick="showSettingsSection('staff')"
-            class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
-      <i data-lucide="users" class="w-3.5 h-3.5"></i>
-      <span>Staff Accounts</span>
     </button>
   </div>
 
@@ -211,208 +207,9 @@
       </div>
     </form>
   </section>
-
-  <!-- 4. Role Group RBAC Matrix -->
-  <section id="sec-card-group-rbac" class="settings-section-card hf-card p-5 space-y-4">
-    <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-      <i data-lucide="shield" class="w-4 h-4 text-teal-700"></i>
-      <div>
-        <h2 class="font-display font-bold text-slate-900 text-base">4. Role Group Permissions (RBAC)</h2>
-        <p class="text-xs text-slate-500">Configure default access for each staff group. Admins always have full access.</p>
-      </div>
-    </div>
-
-    <div class="space-y-3">
-      {% for grp in group_rbac_rows %}
-        <form method="post" action="{% url 'hostels:save_group_rbac' %}"
-              class="border border-slate-200 rounded-md p-4 space-y-3 bg-slate-50/40">
-          {% csrf_token %}
-          <input type="hidden" name="role" value="{{ grp.code }}">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-display font-bold text-sm text-slate-900">{{ grp.label }}</span>
-            <button type="submit" class="hf-btn-dark h-8 text-xs px-3">Save Group</button>
-          </div>
-          <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs text-slate-700">
-            <label class="flex items-center gap-1.5"><input type="checkbox" name="can_view_overview" {% if grp.perms.can_view_overview %}checked{% endif %} class="accent-teal-700">Overview</label>
-            <label class="flex items-center gap-1.5"><input type="checkbox" name="can_manage_finance" {% if grp.perms.can_manage_finance %}checked{% endif %} class="accent-teal-700">Finance</label>
-            <label class="flex items-center gap-1.5"><input type="checkbox" name="can_manage_comms" {% if grp.perms.can_manage_comms %}checked{% endif %} class="accent-teal-700">Comms / Notices</label>
-            <label class="flex items-center gap-1.5"><input type="checkbox" name="can_manage_tenants" {% if grp.perms.can_manage_tenants %}checked{% endif %} class="accent-teal-700">Tenant Ops</label>
-            <label class="flex items-center gap-1.5"><input type="checkbox" name="can_manage_system" {% if grp.perms.can_manage_system %}checked{% endif %} class="accent-teal-700">System Admin</label>
-          </div>
-        </form>
-      {% endfor %}
-    </div>
-  </section>
-
-  <!-- 5. Staff Accounts, Password Reset & Single-Account RBAC -->
-  <section id="sec-card-staff" class="settings-section-card hf-card p-5 space-y-5">
-    <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-      <i data-lucide="users" class="w-4 h-4 text-teal-700"></i>
-      <div>
-        <h2 class="font-display font-bold text-slate-900 text-base">5. Staff Accounts, Password Reset and Individual RBAC</h2>
-        <p class="text-xs text-slate-500">Create accounts, generate or reset passwords for staff, and override permissions for individual accounts.</p>
-      </div>
-    </div>
-
-    <div class="space-y-3">
-      {% for u in staff_users %}
-        <div class="border border-slate-200 rounded-md p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="font-semibold text-slate-900">{{ u.full_name }}</span>
-              <span class="font-mono text-xs font-semibold text-teal-700 ml-1.5">@{{ u.username }}</span>
-              <span class="text-xs text-slate-500 ml-1.5">{{ u.email }}</span>
-              <span class="ml-2 hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ u.get_role_display }}</span>
-              {% if u.pk == request.user.pk %}
-                <span class="ml-1 hf-badge bg-teal-50 text-teal-800 border-teal-200">You</span>
-              {% endif %}
-              {% if not u.is_active %}
-                <span class="ml-1 hf-badge bg-red-50 text-red-800 border-red-200">Inactive</span>
-              {% endif %}
-            </div>
-            {% if u.pk != request.user.pk %}
-              <form method="post" action="{% url 'hostels:toggle_staff' u.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="text-xs font-semibold text-teal-700 hover:underline">
-                  {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
-                </button>
-              </form>
-            {% endif %}
-          </div>
-
-          {% if u.pk != request.user.pk %}
-            <div class="grid xl:grid-cols-12 gap-4 pt-3 border-t border-slate-100 items-end">
-              <!-- Reset Password (Clean Flex Group, Zero Overlap) -->
-              <form method="post" action="{% url 'hostels:reset_staff_password' u.pk %}" class="xl:col-span-5 space-y-1.5">
-                {% csrf_token %}
-                <p class="text-xs font-semibold text-slate-500">Reset Password</p>
-                <div class="flex items-center gap-2">
-                  <div class="flex items-center flex-1 min-w-[160px] border border-slate-300 rounded-md bg-white focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/15 overflow-hidden h-9">
-                    <input id="reset-pwd-{{ u.pk }}" type="password" name="new_password" minlength="8" required
-                           placeholder="New password (min 8)"
-                           class="w-full h-full px-3 text-sm text-slate-900 bg-transparent focus:outline-none">
-                    <button type="button" onclick="togglePwdField('reset-pwd-{{ u.pk }}')" aria-label="Show or hide password"
-                            class="h-full px-2.5 text-slate-500 hover:text-slate-900 hover:bg-slate-50 border-l border-slate-200 shrink-0" title="Show / Hide">
-                      <i data-lucide="eye" class="w-4 h-4"></i>
-                    </button>
-                  </div>
-                  <button type="button" onclick="generatePwd('reset-pwd-{{ u.pk }}')"
-                          class="hf-btn-secondary h-9 text-xs px-2.5 shrink-0" title="Generate random password">
-                    <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
-                    <span>Generate</span>
-                  </button>
-                  <button type="submit" class="hf-btn-dark h-9 text-xs px-3.5 shrink-0">Reset</button>
-                </div>
-              </form>
-
-              <!-- Single-Account Role & Permission Overrides (Clean Aligned Grid) -->
-              <form method="post" action="{% url 'hostels:save_user_rbac' u.pk %}" class="xl:col-span-7 space-y-1.5">
-                {% csrf_token %}
-                <p class="text-xs font-semibold text-slate-500">Role &amp; Permission Overrides</p>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-center">
-                  <select name="role" class="hf-input h-9 text-xs px-2.5">
-                    {% for code, label in primary_roles %}
-                      <option value="{{ code }}" {% if u.role == code %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                  </select>
-                  <select name="perm_can_manage_finance" class="hf-input h-9 text-xs px-2.5" title="Finance override">
-                    <option value="inherit">Fin: Group</option>
-                    <option value="allow" {% if u.custom_permissions.can_manage_finance is True %}selected{% endif %}>Fin: Allow</option>
-                    <option value="deny" {% if u.custom_permissions.can_manage_finance is False %}selected{% endif %}>Fin: Deny</option>
-                  </select>
-                  <select name="perm_can_manage_comms" class="hf-input h-9 text-xs px-2.5" title="Comms override">
-                    <option value="inherit">Comms: Group</option>
-                    <option value="allow" {% if u.custom_permissions.can_manage_comms is True %}selected{% endif %}>Comms: Allow</option>
-                    <option value="deny" {% if u.custom_permissions.can_manage_comms is False %}selected{% endif %}>Comms: Deny</option>
-                  </select>
-                  <button type="submit" class="hf-btn-dark h-9 text-xs px-3 w-full">Save Access</button>
-                </div>
-              </form>
-            </div>
-          {% endif %}
-        </div>
-      {% endfor %}
-    </div>
-
-    <!-- Create New Staff Account (Spacious 2-Row Grid, Zero Overlap) -->
-    <form method="post" action="{% url 'hostels:create_staff' %}" class="pt-5 border-t border-slate-200 space-y-4">
-      {% csrf_token %}
-      <p class="text-xs font-bold uppercase tracking-wider text-slate-600">Create New Staff Account</p>
-      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div>
-          <label class="hf-label">Full Name *</label>
-          <input type="text" name="full_name" required placeholder="e.g., Ama Mensah" class="hf-input">
-        </div>
-        <div>
-          <label class="hf-label">Username (for /staff login)</label>
-          <input type="text" name="username" placeholder="e.g., amamensah (auto if blank)" class="hf-input">
-        </div>
-        <div>
-          <label class="hf-label">Email *</label>
-          <input type="email" name="email" required placeholder="staff@hostel.com" class="hf-input">
-        </div>
-        <div>
-          <label class="hf-label">Password (min 8 characters) *</label>
-          <div class="flex items-center gap-2">
-            <div class="flex items-center flex-1 border border-slate-300 rounded-md bg-white focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/15 overflow-hidden h-10">
-              <input id="create-staff-pwd" type="password" name="password" minlength="8" required
-                     placeholder="Enter or generate password"
-                     class="w-full h-full px-3 text-sm text-slate-900 bg-transparent focus:outline-none">
-              <button type="button" onclick="togglePwdField('create-staff-pwd')" aria-label="Show or hide password"
-                      class="h-full px-3 text-slate-500 hover:text-slate-900 hover:bg-slate-50 border-l border-slate-200 shrink-0" title="Show / Hide">
-                <i data-lucide="eye" class="w-4 h-4"></i>
-              </button>
-            </div>
-            <button type="button" onclick="generatePwd('create-staff-pwd')"
-                    class="hf-btn-secondary shrink-0 px-3 text-xs">
-              <i data-lucide="shuffle" class="w-4 h-4"></i>
-              <span>Generate</span>
-            </button>
-          </div>
-        </div>
-        <div>
-          <label class="hf-label">Role *</label>
-          <select name="role" class="hf-input">
-            {% for code, label in primary_roles %}
-              <option value="{{ code }}">{{ label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="flex justify-end">
-        <button type="submit" class="hf-btn-primary px-6">
-          <i data-lucide="user-plus" class="w-4 h-4"></i>
-          <span>Create Account</span>
-        </button>
-      </div>
-    </form>
-  </section>
 </div>
 
 <script>
-  function togglePwdField(id) {
-    const inp = document.getElementById(id);
-    if (!inp) return;
-    inp.type = inp.type === 'password' ? 'text' : 'password';
-  }
-
-  function generatePwd(id) {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';
-    const arr = new Uint32Array(12);
-    window.crypto.getRandomValues(arr);
-    let pwd = '';
-    for (let i = 0; i < arr.length; i++) {
-      pwd += chars[arr[i] % chars.length];
-    }
-    const inp = document.getElementById(id);
-    if (inp) {
-      inp.value = pwd;
-      inp.type = 'text';
-      inp.focus();
-      inp.select();
-    }
-  }
-
   function showSettingsSection(section) {
     const cards = document.querySelectorAll('.settings-section-card');
     cards.forEach((card) => {
