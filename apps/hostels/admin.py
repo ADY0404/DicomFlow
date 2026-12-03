@@ -1,12 +1,66 @@
 from django.contrib import admin
 
-from .models import Hostel, Room
+from .models import Announcement, Hostel, Room, SiteConfiguration
+
+admin.site.site_header = "HostelFlow System Administration"
+admin.site.site_title = "HostelFlow Admin"
+admin.site.index_title = "Full System Customization & Database Control"
+
+
+@admin.register(SiteConfiguration)
+class SiteConfigurationAdmin(admin.ModelAdmin):
+    fieldsets = (
+        (
+            "Brand & Contact Identity",
+            {
+                "fields": (
+                    "site_name",
+                    "tagline",
+                    "currency_symbol",
+                    "support_email",
+                    "support_phone",
+                    "footer_text",
+                )
+            },
+        ),
+        (
+            "Public Website Hero & System Banner",
+            {
+                "fields": (
+                    "hero_badge",
+                    "hero_title",
+                    "hero_subtitle",
+                    "maintenance_banner",
+                )
+            },
+        ),
+        (
+            "Digital Lease & Feature Toggles",
+            {
+                "fields": (
+                    "default_lease_clauses",
+                    "enable_public_registration",
+                    "enable_tenant_payments",
+                    "enable_maintenance_tickets",
+                    "enable_messaging_portal",
+                )
+            },
+        ),
+    )
+    list_display = ("site_name", "currency_symbol", "support_email", "enable_public_registration", "updated_at")
+
+    def has_add_permission(self, request):
+        return not SiteConfiguration.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Hostel)
 class HostelAdmin(admin.ModelAdmin):
-    list_display = ("name", "has_multiple_floors", "enable_deposits", "is_active")
+    list_display = ("name", "has_multiple_floors", "enable_deposits", "default_deposit", "is_active")
     list_filter = ("has_multiple_floors", "enable_deposits", "is_active")
+    search_fields = ("name",)
     prepopulated_fields = {"slug": ("name",)}
 
 
@@ -15,3 +69,10 @@ class RoomAdmin(admin.ModelAdmin):
     list_display = ("room_number", "hostel", "floor", "capacity", "rent_per_person", "is_active")
     list_filter = ("hostel", "floor", "is_active")
     search_fields = ("room_number", "hostel__name")
+
+
+@admin.register(Announcement)
+class AnnouncementAdmin(admin.ModelAdmin):
+    list_display = ("title", "hostel", "event_at", "is_active", "created_by", "created_at")
+    list_filter = ("is_active", "hostel")
+    search_fields = ("title", "body")

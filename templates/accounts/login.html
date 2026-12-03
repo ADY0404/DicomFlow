@@ -1,59 +1,71 @@
 {% extends "base.html" %}
-{% block title %}Sign In | HostelFlow{% endblock %}
+{% block title %}Staff Sign In | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
-<main class="min-h-screen flex items-center justify-center p-4 bg-slate-50">
-  <div class="w-full max-w-sm bg-white border border-slate-200 rounded-lg p-6 shadow-lg">
-    <div class="mb-6">
-      <a href="{% url 'home' %}" class="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline">
-        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-        <span>Back to website</span>
-      </a>
-      <div class="mt-4 flex items-center gap-3">
-        <span class="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-teal-700 text-white shadow-sm">
-          <i data-lucide="lock" class="w-5 h-5"></i>
+<main class="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 bg-[#f6f8fa]">
+  <div class="w-full max-w-md hf-card overflow-hidden shadow-md">
+    <div class="h-1.5 bg-teal-700 w-full"></div>
+
+    <div class="p-6 sm:p-8 space-y-6">
+      <div class="flex items-center justify-between gap-2">
+        <a href="{% url 'home' %}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Back to website</span>
+        </a>
+        <span class="hf-badge bg-slate-100 text-slate-600 border-slate-200">Staff Access</span>
+      </div>
+
+      <div class="flex items-center gap-3.5">
+        <span class="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-teal-700 text-white shrink-0">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
         </span>
         <div>
-          <h1 class="font-display text-xl font-extrabold text-slate-900">Staff Sign In</h1>
-          <p class="text-xs text-slate-500">HostelFlow Management</p>
+          <h1 class="font-display text-2xl font-bold text-slate-900 leading-tight">Staff Sign In</h1>
+          <p class="text-xs text-slate-500 mt-0.5">{{ site_config.site_name|default:"HostelFlow" }} Management Workspace</p>
         </div>
+      </div>
+
+      {% if form.errors %}
+        <div class="rounded-md bg-red-50 border border-red-200 p-3.5 text-xs font-medium text-red-700 flex items-start gap-2.5">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <span>{% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Invalid username or password. Please try again.{% endif %}</span>
+        </div>
+      {% endif %}
+
+      <form method="post" class="space-y-4">
+        {% csrf_token %}
+        <div>
+          <label for="id_username" class="hf-label">Staff Username</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+            <input id="id_username" type="text" name="username" required autofocus autocomplete="username"
+                   placeholder="Enter your staff username"
+                   class="hf-input pl-9">
+          </div>
+        </div>
+        <div>
+          <label for="login-password" class="hf-label">Password</label>
+          <div class="relative">
+            <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+            <input id="login-password" type="password" name="password" required autocomplete="current-password"
+                   placeholder="Enter your password"
+                   class="hf-input pl-9 pr-10">
+            <button type="button" onclick="toggleLoginPassword()" aria-label="Toggle password visibility"
+                    class="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-700 transition-colors">
+              <i id="login-pwd-eye" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="hf-btn-primary w-full h-11 text-sm">
+          <span>Sign In to Dashboard</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <div class="pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+        <span>Are you a resident?</span>
+        <a href="{% url 'tenants:portal_login' %}" class="font-semibold text-teal-700 hover:underline">Tenant Portal Login &rarr;</a>
       </div>
     </div>
-    {% if form.errors %}
-      <div class="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-xs font-medium text-red-700 flex items-center gap-2">
-        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-        <span>{% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Invalid email or password. Please try again.{% endif %}</span>
-      </div>
-    {% endif %}
-    <form method="post" class="space-y-4">
-      {% csrf_token %}
-      <div>
-        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Username</label>
-        <div class="relative">
-          <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-          <input type="text" name="username" required autofocus autocomplete="username" placeholder="Enter your username"
-            class="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none">
-        </div>
-      </div>
-      <div>
-        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Password</label>
-        <div class="flex items-center gap-1.5">
-          <div class="relative flex-1">
-            <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-            <input id="login-password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password"
-              class="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none">
-          </div>
-          <button type="button" onclick="toggleLoginPassword()" aria-label="Toggle password visibility"
-                  class="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 transition-colors">
-            <i id="login-pwd-eye" data-lucide="eye" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-      <button type="submit"
-        class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold py-3 text-sm shadow-sm hover:shadow transition">
-        <span>Sign In</span>
-        <i data-lucide="arrow-right" class="w-4 h-4"></i>
-      </button>
-    </form>
   </div>
 </main>
 <script>

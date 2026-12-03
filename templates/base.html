@@ -81,6 +81,8 @@
 
     // Instant Sub-Second Navigation: Hover/Touch Prefetch + Route-Matched Skeleton Loader
     (function initFastNavAndSkeleton() {
+      if (window.__hfNavInit) return;
+      window.__hfNavInit = true;
       const prefetched = new Set();
       function prefetchUrl(href) {
         if (!href || prefetched.has(href)) return;
@@ -242,7 +244,7 @@
           if (!mainEl) return;
           if (originalMainHtml === null) originalMainHtml = mainEl.innerHTML;
           mainEl.innerHTML = buildPageSkeleton(targetPath || window.location.pathname);
-        }, 120);
+        }, 220);
       }
       function stopLoading() {
         clearTimeout(skelTimer);
@@ -267,19 +269,28 @@
           }
         } catch (err) {}
       });
-      document.body.addEventListener('htmx:beforeRequest', () => startLoading(window.location.pathname));
-      document.body.addEventListener('htmx:afterSettle', () => {
+      document.addEventListener('htmx:beforeRequest', (e) => {
+        if (e.detail && e.detail.boosted) {
+          const targetPath = e.detail.requestConfig?.path || window.location.pathname;
+          startLoading(targetPath);
+        }
+      });
+      document.addEventListener('htmx:afterSettle', () => {
         clearTimeout(skelTimer);
-        if (bar) bar.classList.remove('active');
+        const progressBar = document.getElementById('hf-progress-bar');
+        if (progressBar) progressBar.classList.remove('active');
         originalMainHtml = null;
+        renderLucideIcons();
       });
       window.addEventListener('pageshow', stopLoading);
     })();
 
     // Live Role-Aware Updates, PWA Badges, Sound Chime & Web Push (VAPID)
     (function initLiveNotifications() {
+      if (window.__hfPollInit) return;
       const isAuthed = {% if request.user.is_authenticated %}true{% else %}false{% endif %};
       if (!isAuthed) return;
+      window.__hfPollInit = true;
 
       const vapidPublicKey = '{{ vapid_public_key|default:""|escapejs }}';
       let prevMsgs = {{ unread_messages_count|default:0 }};

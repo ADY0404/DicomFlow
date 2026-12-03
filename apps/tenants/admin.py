@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import MaintenanceRequest, Tenancy
+from .models import (
+    LeaseAgreement,
+    MaintenanceRequest,
+    RenewalDecision,
+    RoomInspection,
+    RoomInventoryItem,
+    SecretaryTask,
+    Tenancy,
+)
 
 
 @admin.register(Tenancy)
@@ -10,16 +18,53 @@ class TenancyAdmin(admin.ModelAdmin):
         "room",
         "phone_e164",
         "amount_due",
+        "deposit_due",
         "start_date",
         "end_date",
+        "is_confirmed",
         "status",
     )
-    list_filter = ("status", "room__hostel", "room__floor", "id_type")
-    search_fields = ("full_name", "phone_e164", "email", "room__room_number")
+    list_filter = ("status", "is_confirmed", "room__hostel", "room__floor", "id_type")
+    search_fields = ("full_name", "phone_e164", "email", "id_number", "room__room_number")
+
+
+@admin.register(LeaseAgreement)
+class LeaseAgreementAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "status", "signer_name", "signed_at", "updated_at")
+    list_filter = ("status",)
+    search_fields = ("tenancy__full_name", "signer_name")
+
+
+@admin.register(RoomInventoryItem)
+class RoomInventoryItemAdmin(admin.ModelAdmin):
+    list_display = ("item_name", "quantity", "tenancy", "checkin_condition", "checkout_condition", "updated_at")
+    list_filter = ("checkin_condition", "checkout_condition", "tenancy__room__hostel")
+    search_fields = ("item_name", "tenancy__full_name")
 
 
 @admin.register(MaintenanceRequest)
 class MaintenanceRequestAdmin(admin.ModelAdmin):
-    list_display = ("title", "tenancy", "priority", "status", "created_at")
+    list_display = ("title", "tenancy", "priority", "status", "assigned_technician", "repair_cost", "sla_due_at", "created_at")
     list_filter = ("status", "priority", "tenancy__room__hostel")
-    search_fields = ("title", "description", "tenancy__full_name")
+    search_fields = ("title", "description", "assigned_technician", "tenancy__full_name")
+
+
+@admin.register(RoomInspection)
+class RoomInspectionAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "inspection_type", "damage_charge", "damage_paid", "is_voided", "inspected_at")
+    list_filter = ("inspection_type", "is_voided", "tenancy__room__hostel")
+    search_fields = ("tenancy__full_name", "notes")
+
+
+@admin.register(RenewalDecision)
+class RenewalDecisionAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "decision", "preferred_room", "status", "submitted_at")
+    list_filter = ("decision", "status")
+    search_fields = ("tenancy__full_name",)
+
+
+@admin.register(SecretaryTask)
+class SecretaryTaskAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "requested_by", "status", "completed_by", "created_at")
+    list_filter = ("status",)
+    search_fields = ("tenancy__full_name", "note")

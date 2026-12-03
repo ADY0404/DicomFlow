@@ -1,21 +1,22 @@
 {% load humanize %}
 {% if tenancies %}
-  <div class="grid md:grid-cols-2 gap-3">
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
     {% for t in tenancies %}
-      <div class="bg-white border border-slate-200 rounded-lg p-4 flex flex-col justify-between gap-3">
-        <div>
-          <div class="flex items-start justify-between gap-2">
+      <article class="hf-card overflow-hidden flex flex-col justify-between">
+        <!-- Top Identity & Status Badges -->
+        <div class="p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
             <div class="flex items-center gap-3 min-w-0">
               {% if t.profile_picture %}
                 <img src="{{ t.profile_picture.url }}" alt="{{ t.full_name }}"
-                     class="h-10 w-10 rounded-md object-cover border border-slate-200 shrink-0">
+                     class="h-11 w-11 rounded-lg object-cover border border-slate-200 shrink-0">
               {% else %}
-                <span class="inline-flex h-10 w-10 items-center justify-center rounded-md bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 shrink-0">
+                <span class="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-teal-700 text-white font-display text-xs font-bold shrink-0">
                   {{ t.initials }}
                 </span>
               {% endif %}
               <div class="min-w-0">
-                <a href="{% url 'tenants:detail' t.pk %}" class="font-semibold text-slate-900 hover:text-teal-700 block truncate">
+                <a href="{% url 'tenants:detail' t.pk %}" class="font-display font-bold text-base text-slate-900 hover:text-teal-700 block truncate">
                   {{ t.full_name }}
                 </a>
                 <p class="text-xs text-slate-500 mt-0.5 truncate">
@@ -25,43 +26,46 @@
                 </p>
               </div>
             </div>
-            <div class="flex flex-wrap justify-end gap-1">
+
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
               {% if not t.is_confirmed or not t.user_id %}
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-200">Pending Confirm</span>
+                <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Pending Confirm</span>
               {% endif %}
               {% if t.payment_status == 'Completed' %}
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-100 text-emerald-800">Completed</span>
+                <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Paid in Full</span>
               {% elif t.payment_status == 'Partial' %}
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-yellow-100 text-yellow-800">Partial</span>
+                <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Partial</span>
               {% else %}
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-100 text-red-800">Not Paid</span>
+                <span class="hf-badge bg-red-50 text-red-700 border-red-200">Not Paid</span>
               {% endif %}
               {% if t.is_overdue %}
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-600 text-white">OVERDUE</span>
+                <span class="hf-badge bg-red-600 text-white border-red-600">Overdue</span>
               {% elif t.is_expiring_soon %}
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-orange-100 text-orange-800">{{ t.days_remaining }}d left</span>
+                <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">{{ t.days_remaining }}d left</span>
               {% elif not t.end_date %}
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Dates Pending</span>
+                <span class="hf-badge bg-slate-100 text-slate-600 border-slate-200">Dates Pending</span>
               {% endif %}
             </div>
           </div>
 
-          <!-- Progress & Balance -->
-          <div class="mt-3">
-            <div class="flex justify-between text-xs mb-1 tabular-nums">
-              <span class="text-slate-600">Paid GH₵ {{ t.amount_paid|floatformat:2|intcomma }} / GH₵ {{ t.amount_due|floatformat:2|intcomma }}</span>
+          <!-- Rent Progress & Financial Strip -->
+          <div class="rounded-md bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 tabular-nums">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="text-slate-600">
+                Rent Paid: <strong class="text-slate-900">GH₵ {{ t.amount_paid|floatformat:2|intcomma }}</strong> / GH₵ {{ t.amount_due|floatformat:2|intcomma }}
+              </span>
               <span class="font-bold {% if t.balance > 0 %}text-red-700{% else %}text-emerald-700{% endif %}">
-                Bal: GH₵ {{ t.balance|floatformat:2|intcomma }}
+                Balance: GH₵ {{ t.balance|floatformat:2|intcomma }}
               </span>
             </div>
-            <div class="h-1.5 w-full bg-slate-100 rounded-md overflow-hidden">
-              <div class="h-full {% if t.balance <= 0 %}bg-emerald-500{% elif t.amount_paid > 0 %}bg-amber-400{% else %}bg-red-400{% endif %}"
+            <div class="h-2 w-full bg-slate-200 rounded-md overflow-hidden">
+              <div class="h-full {% if t.balance <= 0 %}bg-emerald-600{% elif t.amount_paid > 0 %}bg-teal-600{% else %}bg-red-500{% endif %}"
                    style="width: {{ t.progress_pct }}%"></div>
             </div>
             {% if t.deposit_due > 0 or t.damage_billed > 0 %}
-              <div class="flex flex-wrap gap-1.5 mt-2.5 tabular-nums">
+              <div class="flex flex-wrap gap-1.5 pt-1">
                 {% if t.deposit_balance > 0 %}
-                  <span class="hf-badge bg-amber-50 text-amber-900 border-amber-200">
+                  <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">
                     Deposit Due: GH₵ {{ t.deposit_balance|floatformat:2|intcomma }}
                   </span>
                 {% elif t.deposit_due > 0 %}
@@ -70,7 +74,7 @@
                   </span>
                 {% endif %}
                 {% if t.damage_balance_total > 0 %}
-                  <span class="hf-badge bg-red-50 text-red-800 border-red-200">
+                  <span class="hf-badge bg-red-50 text-red-700 border-red-200">
                     Inspection Bill: GH₵ {{ t.damage_balance_total|floatformat:2|intcomma }}
                   </span>
                 {% elif t.damage_billed > 0 %}
@@ -83,10 +87,10 @@
           </div>
         </div>
 
-        <!-- Actions -->
-        <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-          <a href="{% url 'tenants:detail' t.pk %}" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-teal-700 transition">
-            <span>View Details</span>
+        <!-- Bottom Action Bar -->
+        <div class="px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <a href="{% url 'tenants:detail' t.pk %}" class="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:underline">
+            <span>View Full Profile</span>
             <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
           </a>
           <div class="flex flex-wrap items-center gap-2">
@@ -96,9 +100,9 @@
                   {% csrf_token %}
                   <input type="hidden" name="next" value="{% url 'tenants:list' %}">
                   <button type="submit"
-                          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition">
+                          class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">
                     <i data-lucide="forward" class="w-3.5 h-3.5"></i>
-                    <span>Reassign to Secretary</span>
+                    <span>Reassign</span>
                   </button>
                 </form>
               {% endif %}
@@ -107,8 +111,7 @@
                 <form method="post" action="{% url 'tenants:send_email_reminder' t.pk %}">
                   {% csrf_token %}
                   <input type="hidden" name="next" value="{% url 'tenants:list' %}">
-                  <button type="submit"
-                          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
+                  <button type="submit" class="hf-btn-secondary h-8 px-2.5 text-xs">
                     <i data-lucide="mail" class="w-3.5 h-3.5"></i>
                     <span>Email</span>
                   </button>
@@ -116,24 +119,23 @@
               {% endif %}
               {% if t.wa_url %}
                 <a href="{{ t.wa_url }}" target="_blank" rel="noopener"
-                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#25D366] hover:bg-[#1fb85a] text-white text-xs font-bold shadow-sm transition">
+                   class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-[#25D366] hover:bg-[#1fb85a] text-white text-xs font-bold transition">
                   <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
                   <span>WhatsApp</span>
                 </a>
               {% endif %}
             {% endif %}
-            <a href="{% url 'payments:create' %}?tenancy={{ t.pk }}"
-               class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition">
+            <a href="{% url 'payments:create' %}?tenancy={{ t.pk }}" class="hf-btn-primary h-8 px-3 text-xs">
               <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
               <span>Record Pay</span>
             </a>
           </div>
         </div>
-      </div>
+      </article>
     {% endfor %}
   </div>
 {% else %}
-  <div class="bg-white border border-slate-200 rounded-lg p-8 text-center text-sm text-slate-500">
+  <div class="hf-card p-10 text-center text-sm text-slate-500">
     No tenants match your current filter.
   </div>
 {% endif %}

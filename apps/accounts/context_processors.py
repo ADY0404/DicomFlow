@@ -8,10 +8,13 @@ from apps.tenants.models import MaintenanceRequest, RenewalDecision, SecretaryTa
 
 
 def topbar_notifications(request):
-    """Cached, lightweight notification summary for topbar & unread badges (< 1ms on cache hit)."""
+    """Cached, lightweight notification summary + SiteConfiguration for every page (< 1ms on cache hit)."""
+    from apps.hostels.models import SiteConfiguration
+
+    site_config = SiteConfiguration.get_solo()
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated:
-        return {}
+        return {"site_config": site_config}
 
     vapid_public_key = getattr(settings, "VAPID_PUBLIC_KEY", "")
     is_tenant = getattr(user, "is_tenant", False)
@@ -24,6 +27,7 @@ def topbar_notifications(request):
 
     if is_tenant:
         return {
+            "site_config": site_config,
             "unread_messages_count": unread_messages_count,
             "vapid_public_key": vapid_public_key,
         }
@@ -115,6 +119,7 @@ def topbar_notifications(request):
         })
 
     return {
+        "site_config": site_config,
         "unread_messages_count": unread_messages_count,
         "topbar_alert_count": reassigned_tasks + unconfirmed_registrations + pending_portal_payments + open_maintenance + pending_renewals + unset_leases,
         "topbar_alerts": items,

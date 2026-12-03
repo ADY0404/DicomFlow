@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import DepositTransaction, Expense, Payment
+from .models import DepositTransaction, Expense, OnlinePaymentAttempt, Payment
 
 
 @admin.register(Payment)
@@ -27,6 +27,13 @@ class DepositTransactionAdmin(admin.ModelAdmin):
 
 @admin.register(Expense)
 class ExpenseAdmin(admin.ModelAdmin):
-    list_display = ("hostel", "category", "description", "amount", "expense_date", "recorded_by")
-    list_filter = ("hostel", "category", "expense_date")
-    search_fields = ("description", "hostel__name")
+    list_display = ("hostel", "category", "vendor_name", "description", "amount", "payment_method", "expense_date", "recorded_by")
+    list_filter = ("hostel", "category", "payment_method", "expense_date")
+    search_fields = ("description", "vendor_name", "reference_no", "hostel__name")
+
+
+@admin.register(OnlinePaymentAttempt)
+class OnlinePaymentAttemptAdmin(admin.ModelAdmin):
+    list_display = ("reference", "tenancy", "category", "amount", "provider", "status", "created_at")
+    list_filter = ("category", "provider", "status")
+    search_fields = ("reference", "payer_reference", "tenancy__full_name")
