@@ -7,10 +7,24 @@
       <h1 class="font-display text-2xl font-bold text-slate-900">Tenants and Debtors</h1>
       <p class="text-xs text-slate-500 mt-0.5">Unified resident directory and rent balance tracking across all hostels</p>
     </div>
-    <a href="{% url 'tenants:register' %}" target="_blank" class="hf-btn-secondary">
-      <i data-lucide="user-plus" class="w-4 h-4"></i>
-      <span>Registration Form</span>
-    </a>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if request.user.can_manage_comms and request.user.role != 'FINANCE_OFFICER' %}
+        <form method="post" action="{% url 'tenants:send_bulk_reminders' %}"
+              onsubmit="return confirm('Send email payment reminders to all debtors with an email address?');">
+          {% csrf_token %}
+          <button type="submit" class="hf-btn-dark">
+            <i data-lucide="mail" class="w-4 h-4"></i>
+            <span>Email All Debtors</span>
+          </button>
+        </form>
+      {% endif %}
+      {% if request.user.role != 'FINANCE_OFFICER' %}
+        <a href="{% url 'tenants:register' %}" target="_blank" class="hf-btn-secondary">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>Registration Form</span>
+        </a>
+      {% endif %}
+    </div>
   </div>
 
   <!-- Search & Segmented Filter Toolbar -->

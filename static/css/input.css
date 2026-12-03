@@ -132,17 +132,73 @@ html.dark textarea {
   font-variant-numeric: tabular-nums;
 }
 
-/* Executive Print Stylesheet: zero navigation chrome on printed statements, receipts & QR posters */
+/* Printable reports & receipts are ALWAYS white paper with dark ink, independent of Dark Mode */
+.hf-report-sheet,
+html.dark .hf-report-sheet,
+html.dark .hf-report-sheet .bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+html.dark .hf-report-sheet .bg-slate-50,
+html.dark .hf-report-sheet .bg-slate-50\/80 {
+  background-color: #f8fafc !important;
+}
+html.dark .hf-report-sheet .text-slate-900 {
+  color: #0f172a !important;
+}
+html.dark .hf-report-sheet .text-slate-800 {
+  color: #1e293b !important;
+}
+html.dark .hf-report-sheet .text-slate-700 {
+  color: #334155 !important;
+}
+html.dark .hf-report-sheet .text-slate-600 {
+  color: #475569 !important;
+}
+html.dark .hf-report-sheet .text-slate-500 {
+  color: #64748b !important;
+}
+html.dark .hf-report-sheet .border-slate-200,
+html.dark .hf-report-sheet .border-slate-100,
+html.dark .hf-report-sheet .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .hf-report-sheet .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+/* Executive Print Stylesheet: zero navigation chrome, always white paper regardless of theme */
 @media print {
   @page {
     margin: 12mm;
   }
 
-  body {
+  html,
+  html.dark,
+  body,
+  html.dark body {
     background: #ffffff !important;
     color: #0f172a !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  html.dark .bg-white,
+  html.dark .hf-card {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+  html.dark .bg-slate-50 {
+    background-color: #f8fafc !important;
+  }
+  html.dark .text-slate-900,
+  html.dark .text-slate-800 {
+    color: #0f172a !important;
+  }
+  html.dark .text-slate-700,
+  html.dark .text-slate-600,
+  html.dark .text-slate-500 {
+    color: #334155 !important;
   }
 
   aside,

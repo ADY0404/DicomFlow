@@ -34,9 +34,11 @@
           {% for t in active_tenancies %}
             <option value="{{ t.pk }}"
                     data-balance="{{ t.balance }}"
+                    data-deposit-bal="{{ t.deposit_balance }}"
+                    data-damage-bal="{{ t.damage_balance_total }}"
                     data-deposits="{{ t.room.hostel.enable_deposits|yesno:'true,false' }}"
                     {% if preselected_id == t.pk|stringformat:'s' %}selected{% endif %}>
-              {{ t.full_name }} - {{ t.room.hostel.name }} Rm {{ t.room.room_number }} (Bal: GH₵ {{ t.balance|floatformat:2 }})
+              {{ t.full_name }} - {{ t.room.hostel.name }} Rm {{ t.room.room_number }} (Rent: GH₵ {{ t.balance|floatformat:2 }}{% if t.deposit_balance > 0 %} · Dep: GH₵ {{ t.deposit_balance|floatformat:2 }}{% endif %}{% if t.damage_balance_total > 0 %} · Insp: GH₵ {{ t.damage_balance_total|floatformat:2 }}{% endif %})
             </option>
           {% endfor %}
         </select>
@@ -51,14 +53,18 @@
       <!-- Payment Type -->
       <div>
         <label class="hf-label">Payment Type *</label>
-        <div class="grid grid-cols-2 gap-2.5">
-          <label class="flex items-center justify-center gap-2 border border-slate-300 rounded-md h-10 text-sm font-semibold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
+        <div class="grid grid-cols-3 gap-2.5">
+          <label class="flex items-center justify-center gap-1.5 border border-slate-300 rounded-md h-10 text-xs sm:text-sm font-semibold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
             <input type="radio" name="category" value="RENT" checked class="accent-teal-700">
             <span>Rent</span>
           </label>
-          <label id="deposit-option" class="flex items-center justify-center gap-2 border border-slate-300 rounded-md h-10 text-sm font-semibold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
+          <label id="deposit-option" class="flex items-center justify-center gap-1.5 border border-slate-300 rounded-md h-10 text-xs sm:text-sm font-semibold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
             <input type="radio" name="category" value="DEPOSIT" class="accent-teal-700">
             <span>Deposit</span>
+          </label>
+          <label class="flex items-center justify-center gap-1.5 border border-slate-300 rounded-md h-10 text-xs sm:text-sm font-semibold cursor-pointer has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-900 transition-colors">
+            <input type="radio" name="category" value="DAMAGE" class="accent-teal-700">
+            <span>Inspection Bill</span>
           </label>
         </div>
       </div>

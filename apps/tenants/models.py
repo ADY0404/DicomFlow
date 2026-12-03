@@ -333,3 +333,40 @@ class RenewalDecision(models.Model):
 
     def __str__(self):
         return f"{self.tenancy.full_name}: {self.get_decision_display()} ({self.status})"
+
+
+class SecretaryTask(models.Model):
+    """Communication/reminder follow-up reassigned by Finance Officer to the Secretary."""
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        DONE = "DONE", "Done"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey(
+        Tenancy,
+        on_delete=models.CASCADE,
+        related_name="secretary_tasks",
+    )
+    requested_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        related_name="reassigned_secretary_tasks",
+    )
+    note = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN, db_index=True)
+    completed_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="completed_secretary_tasks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["status", "-created_at"]
+
+    def __str__(self):
+        return f"Follow-up: {self.tenancy.full_name} ({self.get_status_display()})"

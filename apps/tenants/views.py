@@ -22,6 +22,7 @@ from apps.tenants.models import (
     MaintenanceRequest,
     RenewalDecision,
     RoomInspection,
+    SecretaryTask,
     Tenancy,
     normalize_ghana_phone,
 )
@@ -1130,3 +1131,123 @@ def toggle_tenant_account_view(request, pk):
     state = "activated" if tenant_user.is_active else "deactivated"
     messages.success(request, f"Tenant account for {tenant_user.full_name} {state}.")
     return redirect("tenants:accounts")
+
+
+def _build_reminder_email_body(tenancy_fin, portal_url: str) -> str:
+    lines = [
+        f"Hello {tenancy_fin.full_name},",
+        "",
+        f"This is a friendly payment reminder from {tenancy_fin.room.hostel.name} (Room {tenancy_fin.room.room_number}).",
+        "",
+        "Outstanding Balances:",
+    ]
+    if tenancy_fin.balance > 0:
+        lines.append(f"- Rent Balance: GH₵ {tenancy_fin.balance:,.2f}")
+    if tenancy_fin.deposit_balance > 0:
+        lines.append(f"- Security Deposit Balance: GH₵ {tenancy_fin.deposit_balance:,.2f}")
+    if tenancy_fin.damage_balance_total > 0:
+        lines.append(f"- Room Inspection / Damage Bill: GH₵ {tenancy_fin.damage_balance_total:,.2f}")
+    total_due = (
+        max(Decimal("0.00"), tenancy_fin.balance)
+        + max(Decimal("0.00"), tenancy_fin.deposit_balance)
+        + max(Decimal("0.00"), tenancy_fin.damage_balance_total)
+    )
+    lines.extend([
+        f"Total Outstanding: GH₵ {total_due:,.2f}",
+        "",
+        f"You can view your details and pay online via your Tenant Portal: {portal_url}",
+        "",
+        "Thank you,",
+        "Hostel Management",
+    ])
+    return "\n".join(lines)
+
+
+@login_required
+@require_POST
+def send_email_reminder_view(request, pk):
+    if request.user.role == User.Role.FINANCE_OFFICER or not request.user.can_manage_comms:
+        return HttpResponseForbidden("Finance Officers cannot send messages directly. Reassign to the Secretary instead.")
+
+    tenancy = get_object_or_404(
+        Tenancy.objects.select_related("room", "room__hostel").with_financials(),
+        pk=pk,
+    )
+    if not tenancy.email:
+        messages.error(request, f"{tenancy.full_name} does not have an email address on file.")
+        return redirect(request.POST.get("next") or reverse("tenants:detail", args=[pk]))
+
+    portal_url = request.build_absolute_uri(reverse("tenants:portal_login"))
+    send_mail(
+        subject=f"Payment Reminder - {tenancy.room.hostel.name} (Room {tenancy.room.room_number})",
+        message=_build_reminder_email_body(tenancy, portal_url),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[tenancy.email],
+        fail_silently=True,
+    )
+    SecretaryTask.objects.filter(tenancy=tenancy, status=SecretaryTask.Status.OPEN).update(
+        status=SecretaryTask.Status.DONE,
+        completed_by=request.user,
+        completed_at=timezone.now(),
+    )
+    messages.success(request, f"Email reminder sent to {tenancy.full_name} ({tenancy.email}).")
+    return redirect(request.POST.get("next") or reverse("tenants:detail", args=[pk]))
+
+
+@login_required
+@require_POST
+def send_bulk_debtor_reminders_view(request):
+    if request.user.role == User.Role.FINANCE_OFFICER or not request.user.can_manage_comms:
+        return HttpResponseForbidden("Finance Officers cannot send messages directly.")
+
+    debtors = (
+        Tenancy.objects.active()
+        .select_related("room", "room__hostel")
+        .with_financials()
+        .filter(Q(balance__gt=0) | Q(deposit_balance__gt=0) | Q(damage_balance_total__gt=0))
+        .exclude(email="")
+    )
+    portal_url = request.build_absolute_uri(reverse("tenants:portal_login"))
+    sent_count = 0
+    for t in debtors:
+        send_mail(
+            subject=f"Payment Reminder - {t.room.hostel.name} (Room {t.room.room_number})",
+            message=_build_reminder_email_body(t, portal_url),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[t.email],
+            fail_silently=True,
+        )
+        sent_count += 1
+
+    messages.success(request, f"Sent email reminders to {sent_count} debtor(s).")
+    return redirect("tenants:list")
+
+
+@login_required
+@require_POST
+def reassign_to_secretary_view(request, pk):
+    if getattr(request.user, "is_tenant", False):
+        return redirect("tenants:portal")
+    tenancy = get_object_or_404(Tenancy.objects.select_related("room", "room__hostel"), pk=pk)
+    note = request.POST.get("note", "").strip() or "Please send payment reminder / follow-up to resident."
+    SecretaryTask.objects.create(
+        tenancy=tenancy,
+        requested_by=request.user,
+        note=note[:255],
+    )
+    messages.success(request, f"Reassigned reminder for {tenancy.full_name} to the Secretary.")
+    return redirect(request.POST.get("next") or reverse("tenants:detail", args=[pk]))
+
+
+@login_required
+@require_POST
+def complete_secretary_task_view(request, task_pk):
+    if request.user.role == User.Role.FINANCE_OFFICER or not request.user.can_manage_comms:
+        return HttpResponseForbidden("Only the Secretary or Admin can complete reassigned communication tasks.")
+    task = get_object_or_404(SecretaryTask, pk=task_pk)
+    task.status = SecretaryTask.Status.DONE
+    task.completed_by = request.user
+    task.completed_at = timezone.now()
+    task.save(update_fields=["status", "completed_by", "completed_at"])
+    messages.success(request, f"Marked follow-up for {task.tenancy.full_name} as done.")
+    return redirect("hostels:announcements")

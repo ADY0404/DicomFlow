@@ -1,7 +1,7 @@
 from django.db.models import Q
 
 from apps.payments.models import OnlinePaymentAttempt
-from apps.tenants.models import MaintenanceRequest, RenewalDecision, Tenancy
+from apps.tenants.models import MaintenanceRequest, RenewalDecision, SecretaryTask, Tenancy
 
 
 def topbar_notifications(request):
@@ -28,7 +28,19 @@ def topbar_notifications(request):
         status=Tenancy.Status.ACTIVE
     ).filter(Q(start_date__isnull=True) | Q(end_date__isnull=True)).count()
 
+    reassigned_tasks = 0
+    if user.can_manage_comms and user.role != "FINANCE_OFFICER":
+        reassigned_tasks = SecretaryTask.objects.filter(status=SecretaryTask.Status.OPEN).count()
+
     items = []
+    if reassigned_tasks:
+        items.append({
+            "title": f"{reassigned_tasks} reassigned reminder" + ("s" if reassigned_tasks != 1 else "") + " from Finance",
+            "subtitle": "Open Notice Board to send email/WhatsApp follow-up",
+            "url_name": "hostels:announcements",
+            "icon": "mail",
+            "tone": "amber",
+        })
     if unconfirmed_registrations:
         items.append({
             "title": f"{unconfirmed_registrations} registration" + ("s" if unconfirmed_registrations != 1 else "") + " to confirm",
@@ -71,6 +83,6 @@ def topbar_notifications(request):
         })
 
     return {
-        "topbar_alert_count": unconfirmed_registrations + pending_portal_payments + open_maintenance + pending_renewals + unset_leases,
+        "topbar_alert_count": reassigned_tasks + unconfirmed_registrations + pending_portal_payments + open_maintenance + pending_renewals + unset_leases,
         "topbar_alerts": items,
     }

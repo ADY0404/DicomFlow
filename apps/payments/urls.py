@@ -20,5 +20,6 @@ urlpatterns = [
     path("expenses/", views.expense_list_view, name="expenses"),
     path("expenses/<uuid:pk>/delete/", views.delete_expense_view, name="delete_expense"),
     path("reports/monthly/", reports.monthly_statement_view, name="monthly_statement"),
+    path("reports/analytics/", reports.analytics_report_view, name="analytics"),
     path("exports/<str:kind>.<str:fmt>", exports.export_report_view, name="export"),
 ]

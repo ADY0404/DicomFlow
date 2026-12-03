@@ -1,0 +1,214 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Analytics and Reports | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <!-- Header & Export Toolbar -->
+  <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Analytics &amp; Financial Reports</h1>
+      <p class="text-sm text-slate-500 mt-0.5">Cash flow trends, payment method mix, hostel occupancy, and downloadable CSV/Excel reports.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <form method="get" class="inline-flex">
+        <select name="hostel" onchange="this.form.submit()" class="hf-input h-9 text-sm">
+          <option value="">All Hostels</option>
+          {% for h in hostels %}
+            <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <button type="button" onclick="window.print()" class="hf-btn-dark h-9">
+        <i data-lucide="printer" class="w-4 h-4"></i>
+        <span>Print / PDF</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Quick Export Cards (Hidden on Print) -->
+  <section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
+    <div class="hf-card p-4 flex items-center justify-between gap-2">
+      <div>
+        <p class="text-xs font-semibold text-slate-500">Payments Ledger</p>
+        <p class="text-sm font-bold text-slate-900">Export Receipts</p>
+      </div>
+      <div class="flex gap-1.5">
+        <a href="{% url 'payments:export' 'payments' 'csv' %}" class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
+        <a href="{% url 'payments:export' 'payments' 'xlsx' %}" class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
+      </div>
+    </div>
+    <div class="hf-card p-4 flex items-center justify-between gap-2">
+      <div>
+        <p class="text-xs font-semibold text-slate-500">Outstanding Balances</p>
+        <p class="text-sm font-bold text-slate-900">Debtors Report</p>
+      </div>
+      <div class="flex gap-1.5">
+        <a href="{% url 'payments:export' 'debtors' 'csv' %}" class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
+        <a href="{% url 'payments:export' 'debtors' 'xlsx' %}" class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
+      </div>
+    </div>
+    <div class="hf-card p-4 flex items-center justify-between gap-2">
+      <div>
+        <p class="text-xs font-semibold text-slate-500">Hostel Costs</p>
+        <p class="text-sm font-bold text-slate-900">Expenses Report</p>
+      </div>
+      <div class="flex gap-1.5">
+        <a href="{% url 'payments:export' 'expenses' 'csv' %}" class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
+        <a href="{% url 'payments:export' 'expenses' 'xlsx' %}" class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
+      </div>
+    </div>
+    <div class="hf-card p-4 flex items-center justify-between gap-2">
+      <div>
+        <p class="text-xs font-semibold text-slate-500">Rooms &amp; Beds</p>
+        <p class="text-sm font-bold text-slate-900">Occupancy Report</p>
+      </div>
+      <div class="flex gap-1.5">
+        <a href="{% url 'payments:export' 'occupancy' 'csv' %}" class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
+        <a href="{% url 'payments:export' 'occupancy' 'xlsx' %}" class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Always-White Printable Report Sheet -->
+  <div class="hf-report-sheet bg-white border border-slate-200 rounded-lg p-6 space-y-6">
+    <div class="border-b border-slate-200 pb-4 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-teal-700">HostelFlow Executive Report</p>
+        <h2 class="font-display text-xl font-bold text-slate-900 mt-1">
+          Financial &amp; Occupancy Analytics ({% if selected_hostel %}{{ selected_hostel.name }}{% else %}All Hostels{% endif %})
+        </h2>
+      </div>
+      <span class="text-xs font-medium text-slate-500">Generated {{ generated_on|date:"d M Y" }}</span>
+    </div>
+
+    <!-- Receivables Breakdown -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
+      <div class="border border-slate-200 rounded-md p-4 bg-slate-50">
+        <p class="text-xs font-semibold text-slate-500">Total Cash Collected</p>
+        <p class="font-display text-xl font-bold text-emerald-700 mt-1">GH₵ {{ total_collected|floatformat:2|intcomma }}</p>
+      </div>
+      <div class="border border-slate-200 rounded-md p-4 bg-slate-50">
+        <p class="text-xs font-semibold text-slate-500">Rent Owed</p>
+        <p class="font-display text-xl font-bold text-red-700 mt-1">GH₵ {{ rent_owed|floatformat:2|intcomma }}</p>
+      </div>
+      <div class="border border-slate-200 rounded-md p-4 bg-slate-50">
+        <p class="text-xs font-semibold text-slate-500">Deposits &amp; Damages Owed</p>
+        <p class="font-display text-xl font-bold text-amber-800 mt-1">GH₵ {{ deposit_owed|add:damage_owed|floatformat:2|intcomma }}</p>
+      </div>
+      <div class="border border-slate-200 rounded-md p-4 bg-slate-50">
+        <p class="text-xs font-semibold text-slate-500">Total Receivables Owed</p>
+        <p class="font-display text-xl font-bold text-slate-900 mt-1">GH₵ {{ total_receivables|floatformat:2|intcomma }}</p>
+      </div>
+    </div>
+
+    <!-- Charts Grid -->
+    <div class="grid lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 border border-slate-200 rounded-md p-4 bg-white">
+        <h3 class="font-display text-sm font-bold text-slate-900 mb-3">6-Month Cash Inflow vs. Operating Expenses (GH₵)</h3>
+        <div class="h-64">
+          <canvas id="cashFlowChart"></canvas>
+        </div>
+      </div>
+      <div class="border border-slate-200 rounded-md p-4 bg-white space-y-3">
+        <h3 class="font-display text-sm font-bold text-slate-900">Payment Methods Mix</h3>
+        <div class="h-44">
+          <canvas id="methodChart"></canvas>
+        </div>
+        <div class="divide-y divide-slate-100 text-xs tabular-nums">
+          {% for m in method_rows %}
+            <div class="py-1.5 flex items-center justify-between">
+              <span class="text-slate-600">{{ m.label }}</span>
+              <span class="font-bold text-slate-900">GH₵ {{ m.total|floatformat:2|intcomma }} ({{ m.pct }}%)</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Hostel Occupancy & Financial Performance Table -->
+    <div class="space-y-2">
+      <h3 class="font-display text-sm font-bold text-slate-900">Hostel Performance &amp; Occupancy Summary</h3>
+      <div class="overflow-x-auto border border-slate-200 rounded-md">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-600">
+              <th class="py-3 px-4">Hostel</th>
+              <th class="py-3 px-4 text-right">Occupancy</th>
+              <th class="py-3 px-4 text-right">Total Billed</th>
+              <th class="py-3 px-4 text-right">Collected</th>
+              <th class="py-3 px-4 text-right">Owed</th>
+              <th class="py-3 px-4 text-right">Expenses</th>
+              <th class="py-3 px-4 text-right">Net Cash Flow</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">
+            {% for r in hostel_rows %}
+              <tr>
+                <td class="py-3 px-4 font-semibold text-slate-900">{{ r.name }} <span class="text-xs font-normal text-slate-500">({{ r.rooms }} rms)</span></td>
+                <td class="py-3 px-4 text-right text-slate-700">{{ r.occupied }}/{{ r.capacity }} ({{ r.occ_pct }}%)</td>
+                <td class="py-3 px-4 text-right text-slate-900">GH₵ {{ r.billed|floatformat:2|intcomma }}</td>
+                <td class="py-3 px-4 text-right font-semibold text-emerald-700">GH₵ {{ r.collected|floatformat:2|intcomma }}</td>
+                <td class="py-3 px-4 text-right font-semibold text-red-700">GH₵ {{ r.owed|floatformat:2|intcomma }}</td>
+                <td class="py-3 px-4 text-right text-slate-700">GH₵ {{ r.expenses|floatformat:2|intcomma }}</td>
+                <td class="py-3 px-4 text-right font-bold {% if r.net >= 0 %}text-teal-700{% else %}text-red-700{% endif %}">GH₵ {{ r.net|floatformat:2|intcomma }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!window.Chart) return;
+    const monthsData = {{ months_series_json|safe }};
+    const methodData = {{ method_chart_json|safe }};
+
+    const cfCtx = document.getElementById('cashFlowChart');
+    if (cfCtx) {
+      new Chart(cfCtx, {
+        type: 'bar',
+        data: {
+          labels: monthsData.map((d) => d.label),
+          datasets: [
+            { label: 'Cash Inflow (GH₵)', data: monthsData.map((d) => d.inflow), backgroundColor: '#0f766e', borderRadius: 4 },
+            { label: 'Expenses (GH₵)', data: monthsData.map((d) => d.expenses), backgroundColor: '#d97706', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#334155' } } },
+          scales: {
+            x: { ticks: { color: '#475569' }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: '#475569' }, grid: { color: '#e2e8f0' } }
+          }
+        }
+      });
+    }
+
+    const mCtx = document.getElementById('methodChart');
+    if (mCtx) {
+      new Chart(mCtx, {
+        type: 'doughnut',
+        data: {
+          labels: methodData.labels,
+          datasets: [{
+            data: methodData.values,
+            backgroundColor: ['#0f766e', '#0ea5e9', '#334155'],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

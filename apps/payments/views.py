@@ -15,7 +15,7 @@ from apps.hostels.models import Hostel
 from apps.notifications.sms import send_sms
 from apps.payments.forms import RecordPaymentForm
 from apps.payments.models import DepositTransaction, Expense, Payment, PaymentMethod
-from apps.tenants.models import Tenancy
+from apps.tenants.models import RoomInspection, Tenancy
 
 
 def _email_rent_receipt(payment: Payment, remaining_balance: Decimal):
@@ -91,26 +91,117 @@ def record_payment_view(request):
             notes = form.cleaned_data.get("notes", "")
 
             if category == RecordPaymentForm.Category.DEPOSIT:
-                if not tenancy.room.hostel.enable_deposits:
-                    messages.error(request, "Deposits are disabled for this hostel.")
-                    return redirect("payments:create")
-                DepositTransaction.objects.create(
-                    tenancy=tenancy,
-                    tx_type=DepositTransaction.TxType.COLLECTED,
-                    amount=amount,
-                    method=method,
-                    tx_date=payment_date,
-                    recorded_by=request.user,
-                    notes=notes or reference_no,
-                )
+                with transaction.atomic():
+                    locked_tenancy = Tenancy.objects.select_for_update().select_related("room__hostel").get(pk=tenancy.pk)
+                    tenancy_fin = Tenancy.objects.with_financials().get(pk=locked_tenancy.pk)
+                    if not locked_tenancy.room.hostel.enable_deposits and tenancy_fin.deposit_due <= 0:
+                        messages.error(request, "Deposits are disabled for this hostel and no deposit is billed.")
+                        return redirect("payments:create")
+                    if tenancy_fin.deposit_due > 0 and tenancy_fin.deposit_balance <= 0:
+                        messages.error(request, f"Security deposit is already paid in full for {locked_tenancy.full_name}.")
+                        return redirect("payments:create")
+                    if tenancy_fin.deposit_due > 0 and amount > tenancy_fin.deposit_balance:
+                        messages.error(
+                            request,
+                            f"Amount (GH₵ {amount:,.2f}) exceeds remaining security deposit balance of GH₵ {tenancy_fin.deposit_balance:,.2f}.",
+                        )
+                        return redirect("payments:create")
+                    DepositTransaction.objects.create(
+                        tenancy=locked_tenancy,
+                        tx_type=DepositTransaction.TxType.COLLECTED,
+                        amount=amount,
+                        method=method,
+                        tx_date=payment_date,
+                        recorded_by=request.user,
+                        notes=notes or reference_no,
+                    )
+                    remaining_dep = max(Decimal("0.00"), tenancy_fin.deposit_balance - amount) if tenancy_fin.deposit_due > 0 else Decimal("0.00")
+                    if locked_tenancy.email:
+                        def _send_dep_email():
+                            send_mail(
+                                subject=f"Security Deposit Receipt - {locked_tenancy.room.hostel.name}",
+                                message=(
+                                    f"Hello {locked_tenancy.full_name},\n\n"
+                                    f"We received your Security Deposit payment of GH₵ {amount:,.2f} "
+                                    f"({dict(PaymentMethod.choices).get(method, method)}) on {payment_date}.\n"
+                                    f"Remaining Security Deposit Balance: GH₵ {remaining_dep:,.2f}.\n\n"
+                                    f"Received by: {request.user.full_name}"
+                                ),
+                                from_email=settings.DEFAULT_FROM_EMAIL,
+                                recipient_list=[locked_tenancy.email],
+                                fail_silently=True,
+                            )
+                        transaction.on_commit(_send_dep_email)
+
                 messages.success(
                     request,
-                    f"Deposit of GH₵ {amount:,.2f} recorded for {tenancy.full_name}.",
+                    f"Security deposit of GH₵ {amount:,.2f} recorded for {tenancy.full_name}.",
+                )
+                return redirect("tenants:detail", pk=tenancy.pk)
+
+            if category == RecordPaymentForm.Category.DAMAGE:
+                with transaction.atomic():
+                    locked_tenancy = Tenancy.objects.select_for_update().select_related("room__hostel").get(pk=tenancy.pk)
+                    tenancy_fin = Tenancy.objects.with_financials().get(pk=locked_tenancy.pk)
+                    if tenancy_fin.damage_balance_total <= 0:
+                        messages.error(request, f"No unpaid room inspection bill for {locked_tenancy.full_name}.")
+                        return redirect("payments:create")
+                    if amount > tenancy_fin.damage_balance_total:
+                        messages.error(
+                            request,
+                            f"Amount (GH₵ {amount:,.2f}) exceeds remaining inspection bill of GH₵ {tenancy_fin.damage_balance_total:,.2f}.",
+                        )
+                        return redirect("payments:create")
+                    remaining_to_apply = amount
+                    for ins in RoomInspection.objects.select_for_update().filter(
+                        tenancy=locked_tenancy, is_voided=False, damage_charge__gt=0
+                    ).order_by("inspected_at"):
+                        if remaining_to_apply <= 0:
+                            break
+                        owed = ins.damage_balance
+                        if owed <= 0:
+                            continue
+                        applied = min(remaining_to_apply, owed)
+                        ins.damage_paid += applied
+                        ins.save(update_fields=["damage_paid"])
+                        remaining_to_apply -= applied
+                    remaining_dmg = max(Decimal("0.00"), tenancy_fin.damage_balance_total - amount)
+                    if locked_tenancy.email:
+                        def _send_dmg_email():
+                            send_mail(
+                                subject=f"Inspection Damage Payment Receipt - {locked_tenancy.room.hostel.name}",
+                                message=(
+                                    f"Hello {locked_tenancy.full_name},\n\n"
+                                    f"We received your Room Inspection / Damage payment of GH₵ {amount:,.2f} "
+                                    f"({dict(PaymentMethod.choices).get(method, method)}) on {payment_date}.\n"
+                                    f"Remaining Inspection Bill Balance: GH₵ {remaining_dmg:,.2f}.\n\n"
+                                    f"Received by: {request.user.full_name}"
+                                ),
+                                from_email=settings.DEFAULT_FROM_EMAIL,
+                                recipient_list=[locked_tenancy.email],
+                                fail_silently=True,
+                            )
+                        transaction.on_commit(_send_dmg_email)
+
+                messages.success(
+                    request,
+                    f"Inspection damage payment of GH₵ {amount:,.2f} recorded for {tenancy.full_name}.",
                 )
                 return redirect("tenants:detail", pk=tenancy.pk)
 
             with transaction.atomic():
                 locked_tenancy = Tenancy.objects.select_for_update().get(pk=tenancy.pk)
+                current_fin = Tenancy.objects.with_financials().get(pk=locked_tenancy.pk)
+                if current_fin.balance <= 0:
+                    messages.error(request, f"Rent is already paid in full for {locked_tenancy.full_name}.")
+                    return redirect("payments:create")
+                if amount > current_fin.balance:
+                    messages.error(
+                        request,
+                        f"Amount (GH₵ {amount:,.2f}) exceeds remaining rent balance of GH₵ {current_fin.balance:,.2f}.",
+                    )
+                    return redirect("payments:create")
+
                 payment = Payment.objects.create(
                     tenancy=locked_tenancy,
                     amount=amount,

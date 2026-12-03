@@ -7,7 +7,47 @@
     <p class="text-xs text-slate-500 mt-0.5">Publish notices visible on the Tenant Portal and optionally email active residents</p>
   </div>
 
-  {% if request.user.can_manage_comms %}
+  {% if open_secretary_tasks %}
+    <section class="hf-card border-amber-200 bg-amber-50/40 p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="forward" class="w-4 h-4 text-amber-800"></i>
+          <h2 class="font-display font-bold text-slate-900 text-base">Reassigned Follow-Ups for Secretary ({{ open_secretary_tasks|length }})</h2>
+        </div>
+        <span class="hf-badge bg-amber-100 text-amber-900 border-amber-200">Action Needed</span>
+      </div>
+      <div class="divide-y divide-amber-200/60">
+        {% for task in open_secretary_tasks %}
+          <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <a href="{% url 'tenants:detail' task.tenancy.pk %}" class="font-semibold text-slate-900 hover:text-teal-700">{{ task.tenancy.full_name }}</a>
+              <span class="text-xs text-slate-500 ml-1.5">{{ task.tenancy.room.hostel.name }} · Rm {{ task.tenancy.room.room_number }}</span>
+              <p class="text-xs text-slate-700 mt-0.5">{{ task.note }}</p>
+              <p class="text-xs text-slate-500 mt-0.5">Reassigned by {{ task.requested_by.full_name }} on {{ task.created_at|date:"d M Y, H:i" }}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              {% if task.tenancy.email %}
+                <form method="post" action="{% url 'tenants:send_email_reminder' task.tenancy.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{% url 'hostels:announcements' %}">
+                  <button type="submit" class="hf-btn-primary h-8 px-3 text-xs">
+                    <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+                    <span>Send Email Reminder</span>
+                  </button>
+                </form>
+              {% endif %}
+              <form method="post" action="{% url 'tenants:complete_secretary_task' task.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="hf-btn-secondary h-8 px-3 text-xs">Mark Done</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if can_publish_comms %}
     <!-- Create Announcement -->
     <form method="post" class="hf-card p-5 space-y-4">
       {% csrf_token %}
@@ -61,7 +101,7 @@
               · By Hostel Manager
             </p>
           </div>
-          {% if request.user.can_manage_comms %}
+          {% if can_publish_comms %}
             <form method="post" action="{% url 'hostels:toggle_announcement' ann.pk %}">
               {% csrf_token %}
               <button type="submit" class="hf-btn-secondary h-8 text-xs px-3">

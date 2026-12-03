@@ -373,7 +373,7 @@ def announcements_view(request):
     hostels = Hostel.objects.filter(is_active=True).order_by("name")
 
     if request.method == "POST":
-        if not request.user.can_manage_comms:
+        if request.user.role == User.Role.FINANCE_OFFICER or not request.user.can_manage_comms:
             return HttpResponseForbidden("You do not have permission to publish announcements.")
 
         title = request.POST.get("title", "").strip()
@@ -431,13 +431,23 @@ def announcements_view(request):
         messages.success(request, msg)
         return redirect("hostels:announcements")
 
+    from apps.tenants.models import SecretaryTask
+
     announcements = Announcement.objects.select_related("hostel", "created_by").all()
+    open_secretary_tasks = []
+    if request.user.can_manage_comms and request.user.role != User.Role.FINANCE_OFFICER:
+        open_secretary_tasks = list(
+            SecretaryTask.objects.filter(status=SecretaryTask.Status.OPEN)
+            .select_related("tenancy", "tenancy__room", "tenancy__room__hostel", "requested_by")
+        )
     return render(
         request,
         "hostels/announcements.html",
         {
             "announcements": announcements,
             "hostels": hostels,
+            "open_secretary_tasks": open_secretary_tasks,
+            "can_publish_comms": request.user.can_manage_comms and request.user.role != User.Role.FINANCE_OFFICER,
         },
     )
 

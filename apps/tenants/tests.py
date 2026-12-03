@@ -979,3 +979,56 @@ class Phase1And2Tests(TestCase):
         acct_resp = self.client.get(reverse("tenants:accounts"))
         self.assertEqual(acct_resp.status_code, 200)
         self.assertContains(acct_resp, "Tenant Portal Accounts")
+
+        # Finance Officer cannot send email reminders directly, but can reassign to Secretary
+        from django.core import mail
+        from apps.tenants.models import SecretaryTask
+
+        secretary = User.objects.create_user(
+            email="sec.followup@hostel.test",
+            username="secfollowup",
+            password="password123",
+            full_name="Secretary FollowUp",
+            role=User.Role.SECRETARY,
+        )
+        self.client.force_login(finance)
+        self.assertEqual(
+            self.client.post(reverse("tenants:send_email_reminder", args=[t_billed_leave.pk])).status_code,
+            403,
+        )
+        self.client.post(
+            reverse("tenants:reassign_secretary", args=[t_billed_leave.pk]),
+            {"note": "Follow up on outstanding balance"},
+        )
+        task = SecretaryTask.objects.get(tenancy=t_billed_leave)
+        self.assertEqual(task.status, SecretaryTask.Status.OPEN)
+
+        # Secretary sees reassigned task on Notice Board and sends email reminder (auto-completing task)
+        self.client.force_login(secretary)
+        ann_resp = self.client.get(reverse("hostels:announcements"))
+        self.assertContains(ann_resp, "Follow up on outstanding balance")
+        mail.outbox.clear()
+        self.client.post(reverse("tenants:send_email_reminder", args=[t_billed_leave.pk]))
+        self.assertEqual(len(mail.outbox), 1)
+        task.refresh_from_db()
+        self.assertEqual(task.status, SecretaryTask.Status.DONE)
+
+        # Analytics & Reports page renders always-white report sheet
+        analytics_resp = self.client.get(reverse("payments:analytics"))
+        self.assertEqual(analytics_resp.status_code, 200)
+        self.assertContains(analytics_resp, "hf-report-sheet")
+
+        # Overpayment protection on Rent payment
+        self.client.force_login(finance)
+        before_count = Payment.objects.filter(tenancy=t_billed_leave).count()
+        self.client.post(
+            reverse("payments:create"),
+            {
+                "tenancy": str(t_billed_leave.pk),
+                "category": "RENT",
+                "amount": "999999.00",
+                "method": PaymentMethod.MOMO,
+                "payment_date": "2026-10-01",
+            },
+        )
+        self.assertEqual(Payment.objects.filter(tenancy=t_billed_leave).count(), before_count)

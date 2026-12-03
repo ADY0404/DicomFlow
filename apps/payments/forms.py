@@ -12,6 +12,7 @@ class RecordPaymentForm(forms.Form):
     class Category(models.TextChoices):
         RENT = "RENT", "Rent"
         DEPOSIT = "DEPOSIT", "Security Deposit / Caution Fee"
+        DAMAGE = "DAMAGE", "Room Inspection / Damage Bill"
 
     tenancy = forms.ModelChoiceField(
         queryset=Tenancy.objects.active().select_related("room", "room__hostel").order_by("full_name"),

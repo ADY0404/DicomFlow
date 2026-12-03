@@ -82,6 +82,11 @@
           <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'monthly_statement' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
           <span>Monthly Statement</span>
         </a>
+        <a href="{% url 'payments:analytics' %}"
+           class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'analytics' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'analytics' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+          <span>Analytics &amp; Reports</span>
+        </a>
         {% if request.user.can_manage_finance %}
           <a href="{% url 'payments:expenses' %}"
              class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'expenses' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
@@ -158,6 +163,7 @@
       <a href="{% url 'tenants:maintenance_list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i>Maintenance Issues</a>
       <a href="{% url 'hostels:announcements' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="megaphone" class="w-4 h-4 text-slate-400"></i>Notice Board</a>
       <a href="{% url 'payments:monthly_statement' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-400"></i>Monthly Statement</a>
+      <a href="{% url 'payments:analytics' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>Analytics &amp; Reports</a>
       <a href="{% url 'payments:expenses' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="trending-down" class="w-4 h-4 text-slate-400"></i>Hostel Expenses</a>
       {% if request.user.role != 'FINANCE_OFFICER' %}
         <a href="{% url 'hostels:posters' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="qr-code" class="w-4 h-4 text-slate-400"></i>QR Code Posters</a>
@@ -205,6 +211,7 @@
             {% elif request.resolver_match.app_name == 'payments' and request.resolver_match.url_name == 'create' %}Record Payment
             {% elif request.resolver_match.app_name == 'payments' and request.resolver_match.url_name == 'bulk_create' %}Bulk Record Payments
             {% elif request.resolver_match.url_name == 'monthly_statement' %}Monthly Statement
+            {% elif request.resolver_match.url_name == 'analytics' %}Analytics &amp; Reports
             {% elif request.resolver_match.url_name == 'expenses' %}Hostel Expenses
             {% elif request.resolver_match.url_name == 'rooms' %}Rooms &amp; Occupancy
             {% elif request.resolver_match.url_name == 'announcements' %}Notice Board
