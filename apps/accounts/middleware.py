@@ -54,7 +54,7 @@ class FastPageCacheMiddleware:
             storage.used = False
 
             if not has_msgs:
-                hx_flag = "1" if request.headers.get("HX-Request") else "0"
+                hx_flag = "1" if (request.headers.get("HX-Request") and not request.headers.get("HX-Boosted")) else "0"
                 raw_key = f"{request.user.pk}:{request.user.role}:{hx_flag}:{request.get_full_path()}"
                 cache_key = "hf:page:" + hashlib.md5(raw_key.encode("utf-8")).hexdigest()
                 cached = cache.get(cache_key)

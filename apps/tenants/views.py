@@ -219,7 +219,7 @@ def tenant_list_view(request):
         "selected_hostel_id": hostel_id,
         "query": query,
     }
-    if request.headers.get("HX-Request"):
+    if request.headers.get("HX-Request") and not request.headers.get("HX-Boosted"):
         return render(request, "tenants/partials/tenant_cards.html", context)
     return render(request, "tenants/list.html", context)
 
