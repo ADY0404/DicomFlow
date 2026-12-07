@@ -499,17 +499,33 @@ html.dark .hf-skeleton {
   position: fixed;
   top: 0;
   left: 0;
-  height: 2.5px;
+  height: 3px;
   width: 0;
-  background-color: #0d9488;
-  z-index: 60;
-  transition: width 0.25s ease-out, opacity 0.2s ease;
+  background: linear-gradient(90deg, #0f766e, #14b8a6, #2dd4bf);
+  background-size: 200% 100%;
+  z-index: 70;
+  transition: width 0.35s ease-out, opacity 0.2s ease;
   opacity: 0;
   pointer-events: none;
 }
 .hf-progress-bar.active {
-  width: 78%;
+  width: 82%;
   opacity: 1;
+  animation: hf-shimmer 1.1s linear infinite;
+}
+@keyframes hf-spin {
+  to { transform: rotate(360deg); }
+}
+.hf-spinner {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: hf-spin 0.65s linear infinite;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
 }
 
 /* Busiest Hours Heatmap Cells (Theme-Aware, Zero Harsh Borders) */

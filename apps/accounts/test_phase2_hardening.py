@@ -367,3 +367,20 @@ class Phase2HardeningTests(TestCase):
                     403,
                     f"Role {user.role} saw link '{href}' in UI but got 403 Forbidden!",
                 )
+
+    def test_role_permissions_are_cached_and_avoid_n_plus_one_queries(self):
+        """Rendering dashboard for a non-owner must not repeat RolePermissionConfig queries."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.client.force_login(self.secretary)
+        # Warm cache once
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        # Subsequent request must execute 0 RolePermissionConfig queries and stay lean
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(reverse("dashboard"))
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, 'id="hf-loading-pill"')
+        role_cfg_queries = [q["sql"] for q in ctx if "accounts_rolepermissionconfig" in q["sql"].lower()]
+        self.assertEqual(len(role_cfg_queries), 0, f"Unexpected repeated RBAC queries: {role_cfg_queries}")
+        self.assertLessEqual(len(ctx), 16)

@@ -48,10 +48,15 @@
   <a href="#hf-main-area" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-teal-700 focus:text-white focus:text-sm focus:font-semibold">
     Skip to main content
   </a>
-  <!-- Instant Top Navigation Progress Bar -->
+  <!-- Instant Top Navigation Progress Bar + Loading Pill -->
   <div id="hf-progress-bar" class="hf-progress-bar print:hidden" aria-hidden="true"></div>
+  <div id="hf-loading-pill" role="status" aria-live="polite"
+       class="hidden fixed top-3 right-3 sm:right-6 z-[70] inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 text-white border border-teal-500/60 shadow-lg text-xs font-semibold print:hidden">
+    <span class="hf-spinner text-teal-400" aria-hidden="true"></span>
+    <span id="hf-loading-pill-text">Loading...</span>
+  </div>
   <!-- Non-Destructive Content Skeleton Overlay (never mutates main DOM or corrupts browser Back history) -->
-  <div id="hf-content-skeleton" class="hidden fixed inset-x-0 bottom-0 top-16 lg:left-64 z-20 bg-[#f6f8fa] dark:bg-slate-950 p-4 sm:p-6 overflow-y-auto print:hidden" aria-hidden="true"></div>
+  <div id="hf-content-skeleton" class="hidden fixed inset-x-0 bottom-0 top-16 md:left-16 xl:left-64 z-20 bg-[#f6f8fa] dark:bg-slate-950 p-4 sm:p-6 overflow-y-auto print:hidden" aria-hidden="true"></div>
 
   <!-- Role-Aware Live Update Toast -->
   <div id="hf-live-toast" role="status" aria-live="polite" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
@@ -167,34 +172,10 @@
       });
     })();
 
-    // Instant Sub-Second Navigation: Hover/Touch Prefetch + Route-Matched Skeleton Loader
+    // Responsive Navigation, Route-Matched Skeleton Loader, & Form Submit Loading States
     (function initFastNavAndSkeleton() {
       if (window.__hfNavInit) return;
       window.__hfNavInit = true;
-      const prefetched = new Set();
-      function prefetchUrl(href) {
-        if (!href || prefetched.has(href)) return;
-        try {
-          const u = new URL(href, window.location.origin);
-          if (u.origin !== window.location.origin) return;
-          if (u.pathname === window.location.pathname && u.search === window.location.search) return;
-          if (u.pathname.startsWith('/logout') || u.pathname.startsWith('/exports')) return;
-          prefetched.add(href);
-          const link = document.createElement('link');
-          link.rel = 'prefetch';
-          link.href = u.href;
-          document.head.appendChild(link);
-        } catch (e) {}
-      }
-
-      document.addEventListener('mouseover', (e) => {
-        const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-        if (a && !a.target && !a.hasAttribute('download')) prefetchUrl(a.href);
-      }, { passive: true });
-      document.addEventListener('touchstart', (e) => {
-        const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-        if (a && !a.target && !a.hasAttribute('download')) prefetchUrl(a.href);
-      }, { passive: true });
 
       function buildPageSkeleton(pathname) {
         if (pathname.startsWith('/messages')) {
@@ -323,32 +304,55 @@
       let skelTimer = null;
       let safetyTimer = null;
 
-      function startProgressOnly() {
+      function startProgressOnly(label) {
         const bar = document.getElementById('hf-progress-bar');
+        const pill = document.getElementById('hf-loading-pill');
+        const pillText = document.getElementById('hf-loading-pill-text');
         if (bar) bar.classList.add('active');
+        if (pillText) pillText.textContent = label || 'Loading...';
+        if (pill) pill.classList.remove('hidden');
         clearTimeout(safetyTimer);
-        safetyTimer = setTimeout(stopLoading, 3500);
+        safetyTimer = setTimeout(stopLoading, 15000);
       }
-      function startBoostSkeleton(targetPath) {
-        startProgressOnly();
+      function startBoostSkeleton(targetPath, label) {
+        startProgressOnly(label || 'Loading page...');
         clearTimeout(skelTimer);
         skelTimer = setTimeout(() => {
           const overlay = document.getElementById('hf-content-skeleton');
-          if (!overlay) return;
+          const shell = document.getElementById('workspace-shell');
+          if (!overlay || !shell) return;
           overlay.innerHTML = '<div class="max-w-[1440px] mx-auto">' + buildPageSkeleton(targetPath || window.location.pathname) + '</div>';
           overlay.classList.remove('hidden');
-        }, 240);
+        }, 120);
+      }
+      function restoreSubmitButtons() {
+        document.querySelectorAll('button[data-hf-submitting="1"]').forEach((btn) => {
+          btn.disabled = false;
+          btn.removeAttribute('data-hf-submitting');
+          btn.classList.remove('opacity-75', 'cursor-wait');
+          if (btn.dataset.hfOrigHtml !== undefined) {
+            btn.innerHTML = btn.dataset.hfOrigHtml;
+            delete btn.dataset.hfOrigHtml;
+          }
+        });
       }
       function stopLoading() {
         clearTimeout(skelTimer);
         clearTimeout(safetyTimer);
         const bar = document.getElementById('hf-progress-bar');
+        const pill = document.getElementById('hf-loading-pill');
         const overlay = document.getElementById('hf-content-skeleton');
         if (bar) bar.classList.remove('active');
+        if (pill) pill.classList.add('hidden');
         if (overlay) {
           overlay.classList.add('hidden');
           overlay.innerHTML = '';
         }
+        document.querySelectorAll('[data-hf-dimmed="1"]').forEach((el) => {
+          el.classList.remove('opacity-60', 'pointer-events-none');
+          el.removeAttribute('data-hf-dimmed');
+        });
+        restoreSubmitButtons();
       }
 
       document.addEventListener('click', (e) => {
@@ -360,14 +364,46 @@
           const u = new URL(a.href, window.location.origin);
           if (u.origin === window.location.origin && !u.pathname.startsWith('/exports/')) {
             if (typeof toggleMobileDrawer === 'function') toggleMobileDrawer(false);
-            startProgressOnly();
+            if (document.getElementById('workspace-shell')) {
+              startBoostSkeleton(u.pathname, 'Loading...');
+            } else {
+              startProgressOnly('Loading...');
+            }
           }
         } catch (err) {}
       });
+
+      document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!form || e.defaultPrevented) return;
+        if (form.target === '_blank') return;
+        const submitter = e.submitter || form.querySelector('button[type="submit"]:not([disabled]), button:not([type]):not([disabled])');
+        if (submitter && submitter.tagName === 'BUTTON' && !submitter.dataset.hfSubmitting) {
+          if (submitter.name && !form.querySelector('input[data-hf-submitter-mirror="1"]')) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = submitter.name;
+            hidden.value = submitter.value || '';
+            hidden.setAttribute('data-hf-submitter-mirror', '1');
+            form.appendChild(hidden);
+          }
+          submitter.dataset.hfOrigHtml = submitter.innerHTML;
+          submitter.setAttribute('data-hf-submitting', '1');
+          submitter.disabled = true;
+          submitter.classList.add('opacity-75', 'cursor-wait');
+          submitter.innerHTML = '<span class="hf-spinner" aria-hidden="true"></span><span>Working...</span>';
+        }
+        startProgressOnly((form.method || '').toLowerCase() === 'get' ? 'Filtering...' : 'Saving...');
+      });
+
       document.addEventListener('htmx:beforeRequest', (e) => {
         if (e.detail && e.detail.boosted) {
           const targetPath = e.detail.requestConfig?.path || window.location.pathname;
-          startBoostSkeleton(targetPath);
+          startBoostSkeleton(targetPath, 'Loading...');
+        } else if (e.detail && e.detail.target) {
+          e.detail.target.classList.add('opacity-60', 'pointer-events-none', 'transition-opacity');
+          e.detail.target.setAttribute('data-hf-dimmed', '1');
+          startProgressOnly('Updating...');
         }
       });
       ['htmx:afterSettle', 'htmx:historyRestore', 'htmx:responseError', 'htmx:sendError'].forEach((evt) => {

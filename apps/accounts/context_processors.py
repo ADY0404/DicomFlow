@@ -23,7 +23,7 @@ def topbar_notifications(request):
     unread_messages_count = cache.get(unread_key)
     if unread_messages_count is None:
         unread_messages_count = DirectMessage.objects.filter(recipient=user, is_read=False).count()
-        cache.set(unread_key, unread_messages_count, 8)
+        cache.set(unread_key, unread_messages_count, 30)
 
     if is_tenant:
         return {
@@ -35,11 +35,14 @@ def topbar_notifications(request):
     staff_key = "hf:staff_alerts:v1"
     staff_counts = cache.get(staff_key)
     if staff_counts is None:
+        from django.db.models import Count
+
+        tenancy_agg = Tenancy.objects.filter(status=Tenancy.Status.ACTIVE).aggregate(
+            unconfirmed=Count("id", filter=Q(is_confirmed=False)),
+            unset_leases=Count("id", filter=Q(start_date__isnull=True) | Q(end_date__isnull=True)),
+        )
         staff_counts = {
-            "unconfirmed_registrations": Tenancy.objects.filter(
-                status=Tenancy.Status.ACTIVE,
-                is_confirmed=False,
-            ).count(),
+            "unconfirmed_registrations": tenancy_agg["unconfirmed"] or 0,
             "pending_portal_payments": OnlinePaymentAttempt.objects.filter(
                 provider="PORTAL_SUBMISSION",
                 status=OnlinePaymentAttempt.Status.PENDING,
@@ -50,12 +53,10 @@ def topbar_notifications(request):
             "pending_renewals": RenewalDecision.objects.filter(
                 status=RenewalDecision.Status.PENDING
             ).count(),
-            "unset_leases": Tenancy.objects.filter(
-                status=Tenancy.Status.ACTIVE
-            ).filter(Q(start_date__isnull=True) | Q(end_date__isnull=True)).count(),
+            "unset_leases": tenancy_agg["unset_leases"] or 0,
             "reassigned_tasks": SecretaryTask.objects.filter(status=SecretaryTask.Status.OPEN).count(),
         }
-        cache.set(staff_key, staff_counts, 10)
+        cache.set(staff_key, staff_counts, 45)
 
     can_tenants = bool(getattr(user, "can_manage_tenants", False))
     can_finance = bool(getattr(user, "can_manage_finance", False))

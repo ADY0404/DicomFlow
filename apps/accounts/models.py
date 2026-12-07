@@ -75,6 +75,20 @@ class RolePermissionConfig(models.Model):
     class Meta:
         ordering = ["role"]
 
+    def save(self, *args, **kwargs):
+        from django.core.cache import cache
+
+        super().save(*args, **kwargs)
+        cache.delete(f"hf:role_perms:{self.role}")
+
+    def delete(self, *args, **kwargs):
+        from django.core.cache import cache
+
+        role = self.role
+        result = super().delete(*args, **kwargs)
+        cache.delete(f"hf:role_perms:{role}")
+        return result
+
     def __str__(self):
         return f"RBAC Group: {self.role}"
 
@@ -160,6 +174,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.username = self.username.strip().lower()
         else:
             self.username = self._generate_unique_username()
+        self.__dict__.pop("_assigned_hostel_ids_cache", None)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -176,12 +191,18 @@ class User(AbstractBaseUser, PermissionsMixin):
     def effective_permissions(self) -> dict:
         if self.is_owner:
             return {k: True for k, _ in CAPABILITIES}
+        from django.core.cache import cache
+
         perms = dict(ROLE_DEFAULTS.get(self.role, ROLE_DEFAULTS["SUPERVISOR"]))
-        group_cfg = RolePermissionConfig.objects.filter(role=self.role).first()
-        if group_cfg and isinstance(group_cfg.permissions, dict):
-            for k, v in group_cfg.permissions.items():
-                if k in perms:
-                    perms[k] = bool(v)
+        cache_key = f"hf:role_perms:{self.role}"
+        group_perms = cache.get(cache_key)
+        if group_perms is None:
+            group_cfg = RolePermissionConfig.objects.filter(role=self.role).first()
+            group_perms = group_cfg.permissions if (group_cfg and isinstance(group_cfg.permissions, dict)) else {}
+            cache.set(cache_key, group_perms, 120)
+        for k, v in group_perms.items():
+            if k in perms:
+                perms[k] = bool(v)
         if isinstance(self.custom_permissions, dict):
             for k, v in self.custom_permissions.items():
                 if k in perms and v is not None:
@@ -211,6 +232,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     def can_manage_system(self) -> bool:
         return self.has_capability("can_manage_system")
 
+    def _get_assigned_hostel_ids(self) -> list:
+        cached = self.__dict__.get("_assigned_hostel_ids_cache")
+        if cached is None:
+            cached = list(self.assigned_hostels.values_list("pk", flat=True))
+            self._assigned_hostel_ids_cache = cached
+        return cached
+
     def accessible_hostels(self):
         """Return active Hostel queryset scoped to this user's assigned_hostels (all if owner or unassigned)."""
         from apps.hostels.models import Hostel
@@ -218,7 +246,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         qs = Hostel.objects.filter(is_active=True)
         if self.is_owner:
             return qs
-        assigned_ids = list(self.assigned_hostels.values_list("pk", flat=True))
+        assigned_ids = self._get_assigned_hostel_ids()
         if assigned_ids:
             return qs.filter(pk__in=assigned_ids)
         return qs
@@ -226,7 +254,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     def can_access_hostel(self, hostel_id) -> bool:
         if self.is_owner or not hostel_id:
             return True
-        assigned_ids = list(self.assigned_hostels.values_list("pk", flat=True))
+        assigned_ids = self._get_assigned_hostel_ids()
         if not assigned_ids:
             return True
         return hostel_id in assigned_ids
