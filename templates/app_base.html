@@ -50,7 +50,7 @@
         <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white">
           <i data-lucide="building-2" class="w-4 h-4"></i>
         </span>
-        <span class="font-display font-bold tracking-tight text-white text-lg">HostelFlow</span>
+        <span class="font-display font-bold tracking-tight text-white text-lg">{{ site_config.site_name|default:"HostelFlow" }}</span>
       </a>
     </div>
 
@@ -293,7 +293,7 @@
   <div id="mobile-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/60 z-40 xl:hidden print:hidden" onclick="toggleMobileDrawer(false)"></div>
   <aside id="mobile-drawer" class="hidden fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-slate-900 text-slate-200 border-r border-slate-800 z-50 flex-col xl:hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] print:hidden">
     <div class="h-14 px-4 flex items-center justify-between border-b border-slate-800 shrink-0">
-      <span class="font-display font-bold text-white">HostelFlow</span>
+      <span class="font-display font-bold text-white">{{ site_config.site_name|default:"HostelFlow" }}</span>
       <button type="button" onclick="toggleMobileDrawer(false)" class="p-1.5 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close menu">
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
@@ -440,7 +440,7 @@
           <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white shrink-0">
             <i data-lucide="building-2" class="w-4 h-4"></i>
           </span>
-          <span class="font-display font-bold text-base text-slate-900 dark:text-white truncate">HostelFlow</span>
+          <span class="font-display font-bold text-base text-slate-900 dark:text-white truncate">{{ site_config.site_name|default:"HostelFlow" }}</span>
         </a>
         <span class="hidden sm:inline font-display font-bold text-base sm:text-lg text-teal-700 dark:text-teal-400 truncate">
           {% block topbar_title %}
@@ -465,7 +465,7 @@
             {% elif request.resolver_match.url_name == 'staff_rbac' %}Staff Accounts &amp; RBAC
             {% elif request.resolver_match.url_name == 'import_excel' %}Import Excel
             {% elif request.resolver_match.url_name == 'settings' %}Hostel Settings
-            {% else %}HostelFlow{% endif %}
+            {% else %}{{ site_config.site_name|default:"HostelFlow" }}{% endif %}
           {% endblock %}
         </span>
       </div>

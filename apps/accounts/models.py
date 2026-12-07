@@ -174,8 +174,21 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.username = self.username.strip().lower()
         else:
             self.username = self._generate_unique_username()
+        if self.role in (self.Role.ADMIN, self.Role.OWNER):
+            self.is_staff = True
+            self.is_superuser = True
         self.__dict__.pop("_assigned_hostel_ids_cache", None)
         super().save(*args, **kwargs)
+
+    def has_perm(self, perm, obj=None):
+        if self.is_active and self.is_owner:
+            return True
+        return super().has_perm(perm, obj=obj)
+
+    def has_module_perms(self, app_label):
+        if self.is_active and self.is_owner:
+            return True
+        return super().has_module_perms(app_label)
 
     def __str__(self):
         return f"{self.full_name} ({self.get_role_display()})"

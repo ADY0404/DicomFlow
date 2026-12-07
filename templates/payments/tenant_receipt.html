@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load humanize %}
-{% block title %}Receipt {{ payment.receipt_number }} | HostelFlow{% endblock %}
+{% block title %}Receipt {{ payment.receipt_number }} | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
 <main class="min-h-screen bg-[#f6f8fa] py-8 px-4 flex items-start justify-center print:block print:min-h-0 print:bg-white print:p-0">
   <div class="w-full max-w-md print:max-w-none space-y-4">

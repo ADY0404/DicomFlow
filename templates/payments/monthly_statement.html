@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load humanize %}
-{% block title %}Monthly Statement | HostelFlow{% endblock %}
+{% block title %}Monthly Statement | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -39,7 +39,7 @@
   <div class="hf-report-sheet bg-white border border-slate-200 rounded-lg p-6 space-y-6">
     <div class="border-b border-slate-200 pb-4 flex flex-wrap justify-between gap-2">
       <div>
-        <p class="text-xs font-bold uppercase tracking-widest text-teal-700">HostelFlow Accounting Summary</p>
+        <p class="text-xs font-bold uppercase tracking-widest text-teal-700">{{ site_config.site_name|default:"HostelFlow" }} Accounting Summary</p>
         <h2 class="font-display text-xl font-bold text-slate-900 mt-1">
           {{ month_label }} ({% if selected_hostel %}{{ selected_hostel.name }}{% else %}All Hostels{% endif %})
         </h2>

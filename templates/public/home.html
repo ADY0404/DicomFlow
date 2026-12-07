@@ -188,7 +188,7 @@
     <div class="max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4 text-xs">
       <div class="flex items-center gap-2 text-white font-display font-bold text-sm">
         <i data-lucide="building-2" class="w-4 h-4 text-teal-400"></i>
-        <span>HostelFlow</span>
+        <span>{{ site_config.site_name|default:"HostelFlow" }}</span>
       </div>
       <div class="flex flex-wrap gap-5 font-medium">
         <a href="{% url 'privacy' %}" class="hover:text-white transition-colors">Privacy Policy</a>

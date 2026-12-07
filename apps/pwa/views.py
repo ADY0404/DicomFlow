@@ -3,9 +3,14 @@ from django.shortcuts import render
 
 
 def manifest_view(request):
+    from apps.hostels.models import SiteConfiguration
+
+    cfg = SiteConfiguration.get_solo()
+    brand = (cfg.site_name or "HostelFlow").strip()
+    tagline = (cfg.tagline or "Hostel Manager").strip()
     manifest = {
-        "name": "HostelFlow — Hostel Manager",
-        "short_name": "HostelFlow",
+        "name": f"{brand} - {tagline}",
+        "short_name": brand[:24],
         "description": "Mobile-first hostel rent, room occupancy, and debtors tracker.",
         "start_url": "/dashboard/",
         "scope": "/",

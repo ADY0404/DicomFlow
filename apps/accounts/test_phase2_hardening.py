@@ -384,3 +384,82 @@ class Phase2HardeningTests(TestCase):
         role_cfg_queries = [q["sql"] for q in ctx if "accounts_rolepermissionconfig" in q["sql"].lower()]
         self.assertEqual(len(role_cfg_queries), 0, f"Unexpected repeated RBAC queries: {role_cfg_queries}")
         self.assertLessEqual(len(ctx), 16)
+
+    def test_branded_html_email_and_ui_cleanups(self):
+        from django.core import mail
+        from apps.notifications.mailer import send_branded_email
+
+        mail.outbox.clear()
+        sent = send_branded_email(
+            subject="Payment Reminder - Hostel A (Room G1)",
+            message=(
+                "Hello Patience Appiah,\n\n"
+                "Outstanding Balances:\n"
+                "- Rent Balance: GH₵ 2,400.00\n"
+                "Total Outstanding: GH₵ 2,400.00\n\n"
+                "View details: https://dicomflow.vercel.app/portal/login/\n"
+            ),
+            recipient_list=["resident@example.com"],
+        )
+        self.assertEqual(sent, 1)
+        self.assertEqual(len(mail.outbox), 1)
+        msg = mail.outbox[0]
+        self.assertEqual(len(msg.alternatives), 1)
+        html_body, mime = msg.alternatives[0]
+        self.assertEqual(mime, "text/html")
+        self.assertIn("HostelFlow", html_body)
+        self.assertIn("PAYMENT REMINDER", html_body)
+        self.assertIn("Open Tenant Portal", html_body)
+        self.assertIn("Rent Balance", html_body)
+
+        # Emails page must not show redundant 'New Email' tab
+        self.client.force_login(self.owner)
+        emails_resp = self.client.get(reverse("notifications:emails"))
+        self.assertEqual(emails_resp.status_code, 200)
+        self.assertContains(emails_resp, "Compose Email")
+        self.assertNotContains(emails_resp, "New Email")
+
+    def test_site_name_propagates_across_system_and_admins_have_full_access(self):
+        from apps.notifications.mailer import render_branded_email_html
+
+        # Any newly created ADMIN automatically gets full Django Admin / superuser access
+        new_admin = User.objects.create_user(
+            email="newadmin@p2.test",
+            password="Str0ng!Password#2026",
+            full_name="Second Admin",
+            role=User.Role.ADMIN,
+        )
+        self.assertTrue(new_admin.is_staff)
+        self.assertTrue(new_admin.is_superuser)
+        self.assertTrue(new_admin.has_perm("payments.delete_payment"))
+        self.assertTrue(new_admin.has_module_perms("payments"))
+
+        self.client.force_login(new_admin)
+        self.assertEqual(self.client.get(reverse("admin:index")).status_code, 200)
+
+        # Updating site_name via System Branding updates dashboard, manifest, and emails
+        resp = self.client.post(
+            reverse("hostels:save_site_config"),
+            {
+                "site_name": "DicomFlow",
+                "tagline": "Smart Hostel Ops",
+                "currency_symbol": "GH₵",
+                "footer_text": "DicomFlow Management",
+                "hero_badge": "Smart Hostels",
+                "hero_title": "Welcome to DicomFlow",
+                "hero_subtitle": "Manage rooms and rent.",
+                "maintenance_banner": "Scheduled upgrade tonight",
+                "enable_public_registration": "on",
+                "enable_tenant_payments": "on",
+                "enable_maintenance_tickets": "on",
+                "enable_messaging_portal": "on",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        dash = self.client.get(reverse("dashboard"))
+        self.assertContains(dash, "DicomFlow")
+        self.assertContains(dash, "Scheduled upgrade tonight")
+        manifest = self.client.get("/manifest.webmanifest")
+        self.assertContains(manifest, "DicomFlow")
+        email_html = render_branded_email_html("Test Subject", "Hello resident")
+        self.assertIn("DicomFlow", email_html)

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load humanize %}
-{% block title %}Tenant Portal | HostelFlow{% endblock %}
+{% block title %}Tenant Portal | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
 <div class="min-h-[100dvh] bg-[#f6f8fa] flex flex-col overflow-x-clip">
   <header class="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
@@ -9,7 +9,7 @@
         <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white shrink-0">
           <i data-lucide="building-2" class="w-4 h-4"></i>
         </span>
-        <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">HostelFlow</span>
+        <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">{{ site_config.site_name|default:"HostelFlow" }}</span>
       </a>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <a href="{% url 'notifications:messages' %}" aria-label="Messages"

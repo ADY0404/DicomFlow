@@ -22,6 +22,18 @@ class FastPageCacheMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        # Keep Django Admin header/title synced with SiteConfiguration.site_name (cached)
+        if request.path.startswith("/admin") or "/admin/" in request.path:
+            try:
+                from django.contrib import admin
+                from apps.hostels.models import SiteConfiguration
+
+                brand = SiteConfiguration.get_solo().site_name or "HostelFlow"
+                admin.site.site_header = f"{brand} System Administration"
+                admin.site.site_title = f"{brand} Admin"
+            except Exception:
+                pass
+
         user = getattr(request, "user", None)
         if (
             user

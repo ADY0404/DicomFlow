@@ -3,11 +3,13 @@ from django.contrib import admin
 from .models import (
     LeaseAgreement,
     MaintenanceRequest,
+    RecurringMaintenanceJob,
     RenewalDecision,
     RoomInspection,
     RoomInventoryItem,
     SecretaryTask,
     Tenancy,
+    WaitlistEntry,
 )
 
 
@@ -68,3 +70,17 @@ class SecretaryTaskAdmin(admin.ModelAdmin):
     list_display = ("tenancy", "requested_by", "status", "completed_by", "created_at")
     list_filter = ("status",)
     search_fields = ("tenancy__full_name", "note")
+
+
+@admin.register(WaitlistEntry)
+class WaitlistEntryAdmin(admin.ModelAdmin):
+    list_display = ("full_name", "hostel", "phone_e164", "gender", "hold_fee", "status", "created_at")
+    list_filter = ("hostel", "status", "gender")
+    search_fields = ("full_name", "phone_e164", "email")
+
+
+@admin.register(RecurringMaintenanceJob)
+class RecurringMaintenanceJobAdmin(admin.ModelAdmin):
+    list_display = ("title", "hostel", "interval_days", "next_due_date", "estimated_cost", "is_active")
+    list_filter = ("hostel", "is_active")
+    search_fields = ("title", "vendor_name")

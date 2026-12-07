@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% block title %}Debtors | HostelFlow{% endblock %}
+{% block title %}Debtors | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-5">
   <div class="flex flex-wrap items-center justify-between gap-3">

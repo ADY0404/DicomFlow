@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% block title %}Staff Accounts &amp; RBAC | HostelFlow{% endblock %}
+{% block title %}Staff Accounts &amp; RBAC | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <!-- Header & Overview Bar -->
@@ -262,7 +262,7 @@
         <i data-lucide="book-open" class="w-4 h-4 text-teal-700"></i>
         <div>
           <h2 class="font-display font-bold text-slate-900 text-base">Permission Capabilities Reference</h2>
-          <p class="text-xs text-slate-500">What each permission controls across the HostelFlow platform.</p>
+          <p class="text-xs text-slate-500">What each permission controls across the {{ site_config.site_name|default:"HostelFlow" }} platform.</p>
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">

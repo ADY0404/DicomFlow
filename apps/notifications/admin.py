@@ -4,6 +4,7 @@ from .models import (
     ActivityLog,
     DirectMessage,
     EmailMessage,
+    MessageDeliveryLog,
     PushSubscription,
     ScheduledJobRun,
     SystemEvent,
@@ -49,3 +50,10 @@ class SystemEventAdmin(admin.ModelAdmin):
     list_display = ("event_type", "audience", "title", "hostel", "actor", "created_at")
     list_filter = ("event_type", "audience", "hostel")
     search_fields = ("title",)
+
+
+@admin.register(MessageDeliveryLog)
+class MessageDeliveryLogAdmin(admin.ModelAdmin):
+    list_display = ("channel", "recipient", "status", "subject", "created_at")
+    list_filter = ("channel", "status")
+    search_fields = ("recipient", "subject", "error_detail")

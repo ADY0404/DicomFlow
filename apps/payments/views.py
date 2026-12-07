@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.mail import send_mail
+from apps.notifications.mailer import send_branded_email as send_mail
 from django.db import transaction
 from django.db.models import Sum
 from django.http import HttpResponseForbidden

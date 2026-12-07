@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load humanize %}
-{% block title %}Tenant Accounts | HostelFlow{% endblock %}
+{% block title %}Tenant Accounts | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <!-- Header -->
@@ -128,8 +128,8 @@
                 {% else %}
                   <span class="hf-badge bg-red-50 text-red-700 border-red-200">Disabled</span>
                 {% endif %}
-                {% if row.tenancy %}
-                  <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">{{ row.tenancy.get_status_display }}</span>
+                {% if row.tenancy and row.tenancy.status != 'ACTIVE' %}
+                  <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ row.tenancy.get_status_display }}</span>
                 {% endif %}
               </div>
               <p class="text-xs text-slate-500 truncate mt-0.5">

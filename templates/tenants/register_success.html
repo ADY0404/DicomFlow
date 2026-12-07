@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load humanize %}
-{% block title %}Registration Received | HostelFlow{% endblock %}
+{% block title %}Registration Received | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
 <main class="min-h-screen flex items-center justify-center p-4">
   <div class="max-w-md w-full bg-white border border-slate-200 rounded-lg p-6 text-center shadow-lg">

@@ -14,6 +14,7 @@ urlpatterns = [
     path("settings/import/", importers.import_excel_view, name="import_excel"),
     path("settings/import/template/<str:kind>.xlsx", importers.download_import_template_view, name="download_template"),
     path("settings/posters/", views.qr_posters_view, name="posters"),
+    path("settings/branding/save/", views.save_site_config_view, name="save_site_config"),
     path("settings/hostels/save/", views.save_hostel_view, name="save_hostel"),
     path("settings/rooms/create/", views.create_room_view, name="create_room"),
     path("settings/rooms/bulk-create/", views.bulk_create_rooms_view, name="bulk_create_rooms"),

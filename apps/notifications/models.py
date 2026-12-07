@@ -291,7 +291,7 @@ class MessageDeliveryLog(models.Model):
 def send_tracked_email(subject: str, message: str, recipient_list: list[str], from_email: str | None = None) -> bool:
     """Send an email and record the delivery outcome in MessageDeliveryLog instead of silently swallowing errors."""
     from django.conf import settings as django_settings
-    from django.core.mail import send_mail
+    from apps.notifications.mailer import send_branded_email as send_mail
 
     recipients = [r.strip() for r in (recipient_list or []) if r and r.strip()]
     if not recipients:

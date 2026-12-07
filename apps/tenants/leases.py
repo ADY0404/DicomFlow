@@ -9,20 +9,24 @@ from apps.tenants.models import LeaseAgreement, Tenancy
 
 
 def build_default_lease_terms(tenancy: Tenancy) -> str:
+    from apps.hostels.models import SiteConfiguration
+
+    cfg = SiteConfiguration.get_solo()
+    brand = (cfg.site_name or "HostelFlow").strip()
     hostel_name = tenancy.room.hostel.name
     room_label = f"Room {tenancy.room.room_number}"
     if tenancy.room.floor:
         room_label = f"{tenancy.room.get_floor_display()}, {room_label}"
     start_str = tenancy.start_date.strftime("%d %B %Y") if tenancy.start_date else "Upon Check-In"
     end_str = tenancy.end_date.strftime("%d %B %Y") if tenancy.end_date else "End of Academic Term"
-    return (
+    terms = (
         f"1. PARTIES & PREMISES\n"
         f"This Tenancy Agreement is entered into between Management of {hostel_name} ('Landlord') "
         f"and {tenancy.full_name} ({tenancy.get_id_type_display()}: {tenancy.id_number}, 'Tenant') "
         f"for residential accommodation at {hostel_name}, {room_label}.\n\n"
         f"2. LEASE DURATION\n"
         f"The tenancy commences on {start_str} and expires on {end_str}, unless renewed in writing "
-        f"through the HostelFlow portal prior to expiry.\n\n"
+        f"through the {brand} portal prior to expiry.\n\n"
         f"3. RENT & SECURITY DEPOSIT\n"
         f"Agreed rent for the term is GHc {tenancy.amount_due:,.2f}. "
         f"Refundable security deposit / caution fee is GHc {tenancy.deposit_due:,.2f}. "
@@ -38,6 +42,10 @@ def build_default_lease_terms(tenancy: Tenancy) -> str:
         f"The Tenant shall submit a Stay/Move-Out decision before lease expiry and surrender all room keys "
         f"during move-out inspection."
     )
+    extra = (cfg.default_lease_clauses or "").strip()
+    if extra:
+        terms = f"{terms}\n\n7. ADDITIONAL HOUSE RULES & CLAUSES\n{extra}"
+    return terms
 
 
 def _client_ip(request) -> str | None:

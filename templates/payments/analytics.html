@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load humanize %}
-{% block title %}Analytics and Reports | HostelFlow{% endblock %}
+{% block title %}Analytics and Reports | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <!-- Header & Export Toolbar -->
@@ -73,7 +73,7 @@
   <div class="hf-report-sheet bg-white border border-slate-200 rounded-lg p-6 space-y-6">
     <div class="border-b border-slate-200 pb-4 flex flex-wrap items-center justify-between gap-2">
       <div>
-        <p class="text-xs font-bold uppercase tracking-widest text-teal-700">HostelFlow Executive Report</p>
+        <p class="text-xs font-bold uppercase tracking-widest text-teal-700">{{ site_config.site_name|default:"HostelFlow" }} Executive Report</p>
         <h2 class="font-display text-xl font-bold text-slate-900 mt-1">
           Financial &amp; Occupancy Analytics ({% if selected_hostel %}{{ selected_hostel.name }}{% else %}All Hostels{% endif %})
         </h2>

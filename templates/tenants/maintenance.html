@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load humanize %}
-{% block title %}Maintenance &amp; SLA Tickets | HostelFlow{% endblock %}
+{% block title %}Maintenance &amp; SLA Tickets | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-5">
   <div>

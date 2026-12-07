@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from apps.notifications.mailer import send_branded_email as send_mail
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -91,6 +91,38 @@ def owner_settings_view(request):
             "floors": Room.Floor.choices,
         },
     )
+
+
+@login_required
+@require_POST
+def save_site_config_view(request):
+    if not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can customize system branding.")
+
+    from .models import SiteConfiguration
+
+    cfg = SiteConfiguration.get_solo()
+    site_name = request.POST.get("site_name", "").strip()
+    if site_name:
+        cfg.site_name = site_name[:80]
+    cfg.tagline = request.POST.get("tagline", cfg.tagline).strip()[:160]
+    cfg.currency_symbol = request.POST.get("currency_symbol", cfg.currency_symbol).strip()[:10] or "GH₵"
+    cfg.support_email = request.POST.get("support_email", "").strip()[:254]
+    cfg.support_phone = request.POST.get("support_phone", "").strip()[:30]
+    cfg.footer_text = request.POST.get("footer_text", cfg.footer_text).strip()[:180]
+    cfg.hero_badge = request.POST.get("hero_badge", cfg.hero_badge).strip()[:120]
+    cfg.hero_title = request.POST.get("hero_title", cfg.hero_title).strip()[:200]
+    cfg.hero_subtitle = request.POST.get("hero_subtitle", cfg.hero_subtitle).strip()
+    cfg.maintenance_banner = request.POST.get("maintenance_banner", "").strip()[:240]
+    cfg.default_lease_clauses = request.POST.get("default_lease_clauses", "").strip()
+    cfg.enable_public_registration = request.POST.get("enable_public_registration") == "on"
+    cfg.enable_tenant_payments = request.POST.get("enable_tenant_payments") == "on"
+    cfg.enable_maintenance_tickets = request.POST.get("enable_maintenance_tickets") == "on"
+    cfg.enable_messaging_portal = request.POST.get("enable_messaging_portal") == "on"
+    cfg.save()
+
+    messages.success(request, f"System customization saved. Active brand name: '{cfg.site_name}'.")
+    return redirect("hostels:settings")
 
 
 @login_required

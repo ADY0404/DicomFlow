@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Offline | HostelFlow{% endblock %}
+{% block title %}Offline | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
 <main class="min-h-screen flex items-center justify-center p-4">
   <div class="max-w-sm text-center bg-white border border-slate-200 rounded-lg p-6 shadow-sm">

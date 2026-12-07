@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load humanize %}
-{% block title %}Hostel Settings | HostelFlow{% endblock %}
+{% block title %}Hostel Settings | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -28,6 +28,11 @@
         <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
         <span>All Sections</span>
       </button>
+      <button type="button" id="sec-btn-branding" onclick="showSettingsSection('branding')"
+              class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
+        <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+        <span>System Branding</span>
+      </button>
       <button type="button" id="sec-btn-hostels" onclick="showSettingsSection('hostels')"
               class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
         <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
@@ -44,6 +49,77 @@
         <span>Single Room</span>
       </button>
     </div>
+
+    <!-- 0. System Branding & Customization (applies across the entire app, emails, PWA & admin) -->
+    <section id="sec-card-branding" class="settings-section-card hf-card p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="palette" class="w-4 h-4 text-teal-700"></i>
+          <h2 class="font-display font-bold text-slate-900 text-base">System Branding &amp; Customization</h2>
+        </div>
+        <span class="text-xs text-slate-500">Updates titles, sidebar, emails, leases, and PWA across the whole system</span>
+      </div>
+      <form method="post" action="{% url 'hostels:save_site_config' %}" class="space-y-4">
+        {% csrf_token %}
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label class="hf-label">System Name *</label>
+            <input type="text" name="site_name" value="{{ site_config.site_name }}" required class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Tagline</label>
+            <input type="text" name="tagline" value="{{ site_config.tagline }}" class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Currency Symbol</label>
+            <input type="text" name="currency_symbol" value="{{ site_config.currency_symbol }}" class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Support Email</label>
+            <input type="email" name="support_email" value="{{ site_config.support_email }}" placeholder="support@yourdomain.com" class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Support Phone</label>
+            <input type="text" name="support_phone" value="{{ site_config.support_phone }}" placeholder="+233..." class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Footer Text</label>
+            <input type="text" name="footer_text" value="{{ site_config.footer_text }}" class="hf-input">
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="hf-label">Public Website Hero Badge</label>
+            <input type="text" name="hero_badge" value="{{ site_config.hero_badge }}" class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">System-Wide Announcement Banner (Optional)</label>
+            <input type="text" name="maintenance_banner" value="{{ site_config.maintenance_banner }}" placeholder="Shown across all pages when set" class="hf-input">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="hf-label">Public Website Hero Title</label>
+            <input type="text" name="hero_title" value="{{ site_config.hero_title }}" class="hf-input">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="hf-label">Public Website Hero Subtitle</label>
+            <textarea name="hero_subtitle" rows="2" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none">{{ site_config.hero_subtitle }}</textarea>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="hf-label">Additional Digital Lease Clauses (Optional)</label>
+            <textarea name="default_lease_clauses" rows="2" placeholder="Appended automatically to new Digital Lease Agreements" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-700 focus:outline-none">{{ site_config.default_lease_clauses }}</textarea>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap gap-4 text-xs font-medium text-slate-700">
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="enable_public_registration" {% if site_config.enable_public_registration %}checked{% endif %} class="accent-teal-700">Public Registration</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="enable_tenant_payments" {% if site_config.enable_tenant_payments %}checked{% endif %} class="accent-teal-700">Tenant Payments</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="enable_maintenance_tickets" {% if site_config.enable_maintenance_tickets %}checked{% endif %} class="accent-teal-700">Maintenance Tickets</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="enable_messaging_portal" {% if site_config.enable_messaging_portal %}checked{% endif %} class="accent-teal-700">Messaging Portal</label>
+          </div>
+          <button type="submit" class="hf-btn-primary">Save System Branding</button>
+        </div>
+      </form>
+    </section>
 
     <!-- 1. Hostels Management -->
     <section id="sec-card-hostels" class="settings-section-card hf-card p-5 space-y-4">

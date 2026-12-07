@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% block title %}QR Code Posters | HostelFlow{% endblock %}
+{% block title %}QR Code Posters | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -20,7 +20,7 @@
       <p class="text-xs font-bold uppercase tracking-widest text-teal-700">New Residents</p>
       <h2 class="font-display text-2xl font-bold text-slate-900">Scan to Register Your Room</h2>
       <p class="text-sm text-slate-600">
-        Point your phone camera at the QR code below to complete your HostelFlow tenancy registration online.
+        Point your phone camera at the QR code below to complete your {{ site_config.site_name|default:"HostelFlow" }} tenancy registration online.
       </p>
       <div class="flex justify-center py-4">
         <div id="qr-register" class="p-3 border border-slate-200 rounded-md bg-white"></div>

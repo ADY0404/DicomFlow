@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}
 {% load humanize %}
-{% block title %}Renewals and Move-Outs | HostelFlow{% endblock %}
+{% block title %}Renewals and Move-Outs | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <div>

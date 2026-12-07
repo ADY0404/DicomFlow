@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% block title %}My Activity | HostelFlow{% endblock %}
+{% block title %}My Activity | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
 {% if is_tenant_shell %}
 <div class="min-h-screen bg-[#f6f8fa] flex flex-col">
@@ -9,7 +9,7 @@
         <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white">
           <i data-lucide="building-2" class="w-4 h-4"></i>
         </span>
-        <span class="font-display font-bold text-slate-900">HostelFlow Portal</span>
+        <span class="font-display font-bold text-slate-900">{{ site_config.site_name|default:"HostelFlow" }} Portal</span>
       </a>
       <div class="flex items-center gap-2">
         <a href="{% url 'tenants:portal' %}" class="hf-btn-secondary h-8 px-3 text-xs">Portal Home</a>

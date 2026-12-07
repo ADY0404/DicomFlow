@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}
-{% block title %}Emails (Sent and Drafts) | HostelFlow{% endblock %}
+{% block title %}Emails (Sent and Drafts) | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -24,11 +24,6 @@
        class="inline-flex items-center gap-2 h-9 px-4 rounded-md text-sm font-semibold border transition-colors {% if tab == 'drafts' %}bg-slate-900 text-white border-slate-900{% else %}bg-white text-slate-700 border-slate-300 hover:bg-slate-50{% endif %}">
       <i data-lucide="file-edit" class="w-4 h-4"></i>
       <span>Drafts ({{ draft_count }})</span>
-    </a>
-    <a href="{% url 'notifications:emails' %}?tab=compose"
-       class="inline-flex items-center gap-2 h-9 px-4 rounded-md text-sm font-semibold border transition-colors {% if tab == 'compose' %}bg-teal-700 text-white border-teal-700{% else %}bg-white text-slate-700 border-slate-300 hover:bg-slate-50{% endif %}">
-      <i data-lucide="mail-plus" class="w-4 h-4"></i>
-      <span>{% if editing_draft %}Edit Draft{% else %}New Email{% endif %}</span>
     </a>
   </div>
 

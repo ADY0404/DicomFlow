@@ -1,6 +1,6 @@
 {% extends base_template %}
 {% load humanize %}
-{% block title %}Digital Lease Agreement | HostelFlow{% endblock %}
+{% block title %}Digital Lease Agreement | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto space-y-6 {% if is_owner_tenant %}px-4 py-6{% endif %}">
   <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -29,7 +29,7 @@
   <article class="hf-report-sheet rounded-lg border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
     <header class="border-b border-slate-200 pb-4 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <p class="text-xs font-bold uppercase tracking-wider text-teal-700">HostelFlow Official Tenancy Contract</p>
+        <p class="text-xs font-bold uppercase tracking-wider text-teal-700">{{ site_config.site_name|default:"HostelFlow" }} Official Tenancy Contract</p>
         <h2 class="font-display text-xl font-bold text-slate-900 mt-0.5">{{ tenancy.room.hostel.name }}</h2>
         <p class="text-xs text-slate-500 mt-0.5">Agreement Ref: HF-LEASE-{{ tenancy.pk|slice:":8"|upper }}</p>
       </div>
@@ -72,7 +72,7 @@
         <div class="space-y-1 sm:text-right">
           <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Management Counter-Record</p>
           <p class="text-sm font-semibold text-slate-900">{{ tenancy.room.hostel.name }} Management</p>
-          <p class="text-[11px] text-emerald-700 font-semibold">Verified via HostelFlow E-Signature</p>
+          <p class="text-[11px] text-emerald-700 font-semibold">Verified via {{ site_config.site_name|default:"HostelFlow" }} E-Signature</p>
         </div>
       </div>
     {% endif %}

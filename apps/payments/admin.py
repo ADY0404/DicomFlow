@@ -1,6 +1,17 @@
 from django.contrib import admin
 
-from .models import DepositTransaction, Expense, OnlinePaymentAttempt, Payment
+from .models import (
+    ApprovalRequest,
+    DailyCashUp,
+    DepositTransaction,
+    Expense,
+    FinanceAuditLog,
+    OnlinePaymentAttempt,
+    Payment,
+    PaymentPlanInstallment,
+    ReceiptSequence,
+    UtilityBill,
+)
 
 
 @admin.register(Payment)
@@ -37,3 +48,41 @@ class OnlinePaymentAttemptAdmin(admin.ModelAdmin):
     list_display = ("reference", "tenancy", "category", "amount", "provider", "status", "created_at")
     list_filter = ("category", "provider", "status")
     search_fields = ("reference", "payer_reference", "tenancy__full_name")
+
+
+@admin.register(FinanceAuditLog)
+class FinanceAuditLogAdmin(admin.ModelAdmin):
+    list_display = ("action", "actor", "hostel", "tenancy", "amount", "reference", "created_at")
+    list_filter = ("action", "hostel", "created_at")
+    search_fields = ("details", "reference", "actor__full_name")
+
+
+@admin.register(ReceiptSequence)
+class ReceiptSequenceAdmin(admin.ModelAdmin):
+    list_display = ("year", "last_number")
+
+
+@admin.register(ApprovalRequest)
+class ApprovalRequestAdmin(admin.ModelAdmin):
+    list_display = ("request_type", "amount", "status", "requested_by", "reviewed_by", "created_at")
+    list_filter = ("request_type", "status")
+    search_fields = ("reason", "requested_by__full_name")
+
+
+@admin.register(DailyCashUp)
+class DailyCashUpAdmin(admin.ModelAdmin):
+    list_display = ("hostel", "cashup_date", "counted_cash", "counted_momo", "submitted_by", "verified_by")
+    list_filter = ("hostel", "cashup_date")
+
+
+@admin.register(UtilityBill)
+class UtilityBillAdmin(admin.ModelAdmin):
+    list_display = ("hostel", "utility_type", "billing_period", "amount", "status", "due_date")
+    list_filter = ("hostel", "utility_type", "status")
+
+
+@admin.register(PaymentPlanInstallment)
+class PaymentPlanInstallmentAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "label", "amount_due", "due_date", "status")
+    list_filter = ("status", "due_date")
+    search_fields = ("tenancy__full_name", "label")

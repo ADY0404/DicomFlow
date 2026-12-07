@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% block title %}Room Inventory Checklist | HostelFlow{% endblock %}
+{% block title %}Room Inventory Checklist | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block content %}
 <div class="max-w-5xl mx-auto space-y-6 {% if is_owner_tenant %}px-4 py-6{% endif %}">
   <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
