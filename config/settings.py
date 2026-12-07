@@ -187,10 +187,24 @@ ADMIN_URL = os.getenv("ADMIN_URL", "admin/").strip().lstrip("/")
 if not ADMIN_URL.endswith("/"):
     ADMIN_URL += "/"
 
-# Email (Brevo via django-anymail when BREVO_API_KEY is set; console fallback in local dev)
+# Email (Brevo REST API v3 for xkeysib-* keys, Brevo SMTP relay for xsmtpsib-* keys, console fallback in local dev)
+from email.utils import parseaddr
+
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "HostelFlow <noreply@example.com>")
-if BREVO_API_KEY:
+if BREVO_API_KEY.startswith("xsmtpsib-"):
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+    EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp-relay.brevo.com")
+    EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+    EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
+    EMAIL_HOST_USER = (
+        os.getenv("BREVO_SMTP_LOGIN", "").strip()
+        or os.getenv("EMAIL_HOST_USER", "").strip()
+        or parseaddr(DEFAULT_FROM_EMAIL)[1]
+    )
+    EMAIL_HOST_PASSWORD = BREVO_API_KEY
+    EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
+elif BREVO_API_KEY:
     EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "anymail.backends.brevo.EmailBackend")
     ANYMAIL = {"BREVO_API_KEY": BREVO_API_KEY}
 else:
