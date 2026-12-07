@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from apps.accounts.rbac import capability_required
+from apps.accounts.rbac import capability_required, safe_next_url, staff_required
 from apps.hostels.models import Announcement, Hostel, Room
 from apps.payments.models import DepositTransaction, PaymentMethod
 from apps.tenants.forms import TenantRegistrationForm
@@ -352,7 +352,7 @@ def set_lease_dates_view(request, pk):
     return redirect("tenants:detail", pk=pk)
 
 
-@login_required
+@capability_required("can_manage_tenants")
 @require_POST
 def renew_tenancy_view(request, pk):
     old = get_object_or_404(Tenancy.objects.select_related("room"), pk=pk)
@@ -443,7 +443,7 @@ def transfer_room_view(request, pk):
     return redirect("tenants:detail", pk=pk)
 
 
-@login_required
+@capability_required("can_manage_tenants")
 @require_POST
 def log_inspection_view(request, pk):
     tenancy = get_object_or_404(Tenancy.objects.with_financials(), pk=pk)
@@ -966,7 +966,7 @@ def renewals_queue_view(request):
     )
 
 
-@login_required
+@capability_required("can_manage_tenants")
 @require_POST
 def process_renewal_decision_view(request, pk):
     decision = get_object_or_404(
@@ -1036,7 +1036,7 @@ def process_renewal_decision_view(request, pk):
     return redirect("tenants:renewals")
 
 
-@login_required
+@capability_required("can_manage_tenants")
 def maintenance_list_view(request):
     status_filter = request.GET.get("status", "all")
     priority_filter = request.GET.get("priority", "all")
@@ -1076,7 +1076,7 @@ def maintenance_list_view(request):
     )
 
 
-@login_required
+@capability_required("can_manage_tenants")
 @require_POST
 def maintenance_update_view(request, pk):
     ticket = get_object_or_404(
@@ -1321,7 +1321,7 @@ def send_email_reminder_view(request, pk):
     )
     if not tenancy.email:
         messages.error(request, f"{tenancy.full_name} does not have an email address on file.")
-        return redirect(request.POST.get("next") or reverse("tenants:detail", args=[pk]))
+        return redirect(safe_next_url(request, reverse("tenants:detail", args=[pk])))
 
     portal_url = request.build_absolute_uri(reverse("tenants:portal_login"))
     send_mail(
@@ -1337,7 +1337,7 @@ def send_email_reminder_view(request, pk):
         completed_at=timezone.now(),
     )
     messages.success(request, f"Email reminder sent to {tenancy.full_name} ({tenancy.email}).")
-    return redirect(request.POST.get("next") or reverse("tenants:detail", args=[pk]))
+    return redirect(safe_next_url(request, reverse("tenants:detail", args=[pk])))
 
 
 @login_required
@@ -1369,11 +1369,9 @@ def send_bulk_debtor_reminders_view(request):
     return redirect("tenants:list")
 
 
-@login_required
+@staff_required
 @require_POST
 def reassign_to_secretary_view(request, pk):
-    if getattr(request.user, "is_tenant", False):
-        return redirect("tenants:portal")
     tenancy = get_object_or_404(Tenancy.objects.select_related("room", "room__hostel"), pk=pk)
     note = request.POST.get("note", "").strip() or "Please send payment reminder / follow-up to resident."
     SecretaryTask.objects.create(
@@ -1382,7 +1380,7 @@ def reassign_to_secretary_view(request, pk):
         note=note[:255],
     )
     messages.success(request, f"Reassigned reminder for {tenancy.full_name} to the Secretary.")
-    return redirect(request.POST.get("next") or reverse("tenants:detail", args=[pk]))
+    return redirect(safe_next_url(request, reverse("tenants:detail", args=[pk])))
 
 
 @login_required

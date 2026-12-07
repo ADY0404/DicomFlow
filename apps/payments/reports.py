@@ -7,12 +7,13 @@ from django.db.models import Sum
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from apps.accounts.rbac import capability_required
 from apps.hostels.models import Hostel, Room
 from apps.payments.models import DepositTransaction, Expense, Payment, PaymentMethod
 from apps.tenants.models import RoomInspection, Tenancy
 
 
-@login_required
+@capability_required("can_manage_finance")
 def monthly_statement_view(request):
     today = timezone.localdate()
     try:

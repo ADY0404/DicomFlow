@@ -41,7 +41,7 @@ def _email_rent_receipt(payment: Payment, remaining_balance: Decimal):
     )
 
 
-@login_required
+@capability_required("can_manage_finance")
 def payment_list_view(request):
     hostel_id = request.GET.get("hostel", "")
     method = request.GET.get("method", "")

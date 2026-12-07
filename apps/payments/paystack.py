@@ -144,7 +144,28 @@ def credit_payment_attempt(attempt: OnlinePaymentAttempt, actor) -> OnlinePaymen
         return locked
 
 
-def _finalize_paystack_reference(reference: str) -> OnlinePaymentAttempt | None:
+def _get_paystack_system_user():
+    """Return a dedicated non-login system account for Paystack gateway audit attribution."""
+    user, _ = User.objects.get_or_create(
+        email="paystack@system.hostelflow.local",
+        defaults={
+            "username": "paystack-gateway",
+            "full_name": "Paystack Gateway",
+            "role": User.Role.ADMIN,
+            "is_active": False,
+        },
+    )
+    if user.has_usable_password():
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
+    return user
+
+
+def _finalize_paystack_reference(
+    reference: str,
+    paid_amount_pesewas=None,
+    currency: str | None = None,
+) -> OnlinePaymentAttempt | None:
     attempt = (
         OnlinePaymentAttempt.objects.select_related("tenancy", "tenancy__room", "tenancy__room__hostel")
         .filter(reference=reference)
@@ -155,13 +176,20 @@ def _finalize_paystack_reference(reference: str) -> OnlinePaymentAttempt | None:
     if attempt.status == OnlinePaymentAttempt.Status.SUCCESS:
         return attempt
 
-    owner = User.objects.filter(role__in=[User.Role.ADMIN, User.Role.OWNER], is_active=True).first()
-    if not owner:
-        return attempt
+    expected_pesewas = int((attempt.amount * 100).quantize(Decimal("1")))
+    try:
+        paid_pesewas = int(paid_amount_pesewas)
+    except (TypeError, ValueError):
+        return None
 
-    return credit_payment_attempt(attempt, owner)
+    if paid_pesewas != expected_pesewas or (currency or "").upper() != "GHS":
+        return None
+
+    system_actor = _get_paystack_system_user()
+    return credit_payment_attempt(attempt, system_actor)
 
 
+@login_required
 @require_POST
 def paystack_init_view(request, tenancy_id):
     if not settings.PAYSTACK_SECRET_KEY:
@@ -169,6 +197,9 @@ def paystack_init_view(request, tenancy_id):
         return redirect("tenants:portal")
 
     tenancy = get_object_or_404(Tenancy.objects.active().with_financials(), pk=tenancy_id)
+    if not _user_owns_tenancy(request.user, tenancy):
+        return HttpResponseForbidden("You can only pay for your own tenancy.")
+
     try:
         amount = Decimal(request.POST.get("amount", "0"))
     except Exception:
@@ -178,7 +209,7 @@ def paystack_init_view(request, tenancy_id):
     if category not in OnlinePaymentAttempt.Category.values:
         category = OnlinePaymentAttempt.Category.RENT
 
-    if amount <= 0:
+    if not amount.is_finite() or amount <= 0:
         messages.error(request, "Enter a valid payment amount in GH₵.")
         return _portal_redirect(tenancy)
 
@@ -254,30 +285,31 @@ def portal_pay_now_view(request, tenancy_id):
         method = PaymentMethod.MOMO
 
     payer_reference = request.POST.get("payer_reference", "").strip()[:100]
-    if amount <= 0:
+    if not amount.is_finite() or amount <= 0:
         return _portal_redirect(tenancy, {"tab": "pay", "payment_error": "Enter a valid payment amount in GH₵."})
 
     # If Paystack is configured and tenant clicked Paystack checkout, route to Paystack
     if settings.PAYSTACK_SECRET_KEY and request.POST.get("gateway") == "paystack":
         return paystack_init_view(request, tenancy_id)
 
-    reference = f"HF-ONL-{secrets.token_hex(4).upper()}"
-    attempt = OnlinePaymentAttempt.objects.create(
+    # Never self-credit without a verified Paystack transaction; record as PENDING for staff verification
+    if not payer_reference:
+        return _portal_redirect(
+            tenancy,
+            {"tab": "pay", "payment_error": "Enter your Mobile Money or Bank transaction reference ID for staff verification."},
+        )
+
+    OnlinePaymentAttempt.objects.create(
         tenancy=tenancy,
         category=category,
         method=method,
-        reference=reference,
-        payer_reference=payer_reference or reference,
+        reference=f"PORTAL-{secrets.token_hex(6).upper()}",
+        payer_reference=payer_reference,
         amount=amount,
-        provider="ONLINE_PORTAL",
+        provider="PORTAL_SUBMISSION",
         status=OnlinePaymentAttempt.Status.PENDING,
     )
-    actor = User.objects.filter(role__in=[User.Role.ADMIN, User.Role.OWNER], is_active=True).first() or request.user
-    credited = credit_payment_attempt(attempt, actor)
-
-    if credited.payment_id:
-        return redirect("payments:receipt", pk=credited.payment_id)
-    return redirect("payments:portal_receipt", attempt_id=credited.pk)
+    return _portal_redirect(tenancy, {"tab": "pay", "payment_submitted": "1"})
 
 
 @login_required
@@ -378,8 +410,13 @@ def paystack_callback_view(request):
             timeout=15,
         )
         data = resp.json()
-        if resp.ok and data.get("data", {}).get("status") == "success":
-            attempt = _finalize_paystack_reference(reference)
+        tx_data = data.get("data") or {}
+        if resp.ok and tx_data.get("status") == "success":
+            attempt = _finalize_paystack_reference(
+                reference,
+                paid_amount_pesewas=tx_data.get("amount"),
+                currency=tx_data.get("currency"),
+            )
             if attempt:
                 if attempt.payment_id:
                     return redirect("payments:receipt", pk=attempt.payment_id)
@@ -411,8 +448,13 @@ def paystack_webhook_view(request):
         return HttpResponseBadRequest("Invalid JSON")
 
     if payload.get("event") == "charge.success":
-        reference = payload.get("data", {}).get("reference", "")
+        tx_data = payload.get("data") or {}
+        reference = tx_data.get("reference", "")
         if reference:
-            _finalize_paystack_reference(reference)
+            _finalize_paystack_reference(
+                reference,
+                paid_amount_pesewas=tx_data.get("amount"),
+                currency=tx_data.get("currency"),
+            )
 
     return HttpResponse("OK")

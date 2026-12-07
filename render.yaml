@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
-    healthCheckPath: /login/
+    healthCheckPath: /staff/
     envVars:
       - key: SECRET_KEY
         generateValue: true

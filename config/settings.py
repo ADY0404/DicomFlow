@@ -3,16 +3,24 @@ import sys
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv(
-    "SECRET_KEY",
-    "django-insecure-local-dev-key-change-in-production",
-)
-DEBUG = os.getenv("DEBUG", "True").lower() in ("1", "true", "yes")
+IS_TEST_CMD = "test" in sys.argv
+IS_MIGRATION_CMD = any(cmd in sys.argv for cmd in ("migrate", "makemigrations", "dbshell"))
+
+DEBUG = os.getenv("DEBUG", "False").lower() in ("1", "true", "yes")
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if DEBUG or IS_TEST_CMD:
+        SECRET_KEY = "django-insecure-local-dev-only-key"
+    else:
+        raise ImproperlyConfigured(
+            "SECRET_KEY environment variable must be set when DEBUG is False."
+        )
 
 IS_VERCEL = bool(os.getenv("VERCEL"))
 
@@ -94,8 +102,6 @@ ASGI_APPLICATION = "config.asgi.application"
 # Database configuration: Supabase PostgreSQL via DATABASE_URL, SQLite fallback for local dev/tests
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DIRECT_DATABASE_URL = os.getenv("DIRECT_DATABASE_URL", "").strip()
-IS_TEST_CMD = "test" in sys.argv
-IS_MIGRATION_CMD = any(cmd in sys.argv for cmd in ("migrate", "makemigrations", "dbshell"))
 
 ACTIVE_DB_URL = "" if IS_TEST_CMD else (
     DIRECT_DATABASE_URL if (IS_MIGRATION_CMD and DIRECT_DATABASE_URL) else DATABASE_URL
@@ -159,9 +165,13 @@ STORAGES = {
     },
     "staticfiles": {
         "BACKEND": (
-            "whitenoise.storage.CompressedStaticFilesStorage"
-            if IS_VERCEL
-            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if IS_TEST_CMD
+            else (
+                "whitenoise.storage.CompressedStaticFilesStorage"
+                if IS_VERCEL
+                else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            )
         ),
     },
 }
@@ -214,9 +224,13 @@ CACHES = {
 }
 
 # Production security defaults
-if not DEBUG:
+if not DEBUG and not IS_TEST_CMD:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_HTTPONLY = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True

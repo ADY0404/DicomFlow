@@ -15,14 +15,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import CAPABILITIES, ROLE_DEFAULTS, RolePermissionConfig
-from apps.accounts.rbac import capability_required
+from apps.accounts.rbac import capability_required, safe_next_url, staff_required
 from apps.hostels.models import Announcement, Hostel, Room
 from apps.tenants.models import Tenancy
 
 User = get_user_model()
 
 
-@login_required
+@staff_required
 def room_occupancy_view(request):
     hostel_id = request.GET.get("hostel", "")
     hostels = Hostel.objects.filter(is_active=True)
@@ -240,10 +240,7 @@ def bulk_create_rooms_view(request):
 
 
 def _rbac_redirect(request):
-    next_url = (request.POST.get("next") or "").strip()
-    if next_url.startswith("/"):
-        return redirect(next_url)
-    return redirect("hostels:settings")
+    return redirect(safe_next_url(request, reverse("hostels:settings")))
 
 
 @capability_required("can_manage_system")
@@ -367,6 +364,9 @@ def create_staff_view(request):
     if role not in valid_roles:
         role = User.Role.SUPERVISOR
 
+    if role in (User.Role.ADMIN, User.Role.OWNER) and not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can create Admin accounts.")
+
     created = User.objects.create_user(
         email=email,
         username=username or None,
@@ -387,6 +387,8 @@ def create_staff_view(request):
 @require_POST
 def reset_staff_password_view(request, pk):
     staff = get_object_or_404(User, pk=pk)
+    if staff.is_owner and not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can reset passwords for Admin/Owner accounts.")
     if staff.pk == request.user.pk:
         messages.error(request, "You cannot reset your own password from staff management.")
         return _rbac_redirect(request)
@@ -409,6 +411,8 @@ def save_group_rbac_view(request):
         return _rbac_redirect(request)
 
     perms = {cap: (request.POST.get(cap) == "on") for cap, _ in CAPABILITIES}
+    if perms.get("can_manage_system") and not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can grant system administration permissions.")
     RolePermissionConfig.objects.update_or_create(
         role=role,
         defaults={"permissions": perms},
@@ -421,8 +425,14 @@ def save_group_rbac_view(request):
 @require_POST
 def save_user_rbac_view(request, pk):
     staff = get_object_or_404(User, pk=pk)
+    if staff.is_owner and not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can modify Admin/Owner accounts.")
+
     new_role = request.POST.get("role", staff.role)
     valid_roles = {code for code, _ in User.PRIMARY_ROLES}
+    if new_role in (User.Role.ADMIN, User.Role.OWNER) and not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can assign the Admin role.")
+
     if new_role in valid_roles and staff.pk != request.user.pk:
         staff.role = new_role
         staff.is_staff = new_role == User.Role.ADMIN
@@ -431,6 +441,8 @@ def save_user_rbac_view(request, pk):
     for cap, _ in CAPABILITIES:
         val = request.POST.get(f"perm_{cap}", "inherit")
         if val == "allow":
+            if cap == "can_manage_system" and not request.user.is_owner:
+                return HttpResponseForbidden("Only Owners/Admins can grant system administration permissions.")
             overrides[cap] = True
         elif val == "deny":
             overrides[cap] = False
@@ -445,6 +457,8 @@ def save_user_rbac_view(request, pk):
 @require_POST
 def toggle_staff_active_view(request, pk):
     staff = get_object_or_404(User, pk=pk)
+    if staff.is_owner and not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can activate or deactivate Admin/Owner accounts.")
     if staff.pk == request.user.pk:
         messages.error(request, "You cannot deactivate your own account.")
         return _rbac_redirect(request)
@@ -456,7 +470,7 @@ def toggle_staff_active_view(request, pk):
     return _rbac_redirect(request)
 
 
-@login_required
+@staff_required
 def qr_posters_view(request):
     if request.user.role == User.Role.FINANCE_OFFICER:
         return HttpResponseForbidden("QR Code Posters are not available for Finance Officers.")
@@ -472,7 +486,7 @@ def qr_posters_view(request):
     )
 
 
-@login_required
+@staff_required
 def announcements_view(request):
     hostels = Hostel.objects.filter(is_active=True).order_by("name")
 

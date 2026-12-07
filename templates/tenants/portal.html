@@ -310,7 +310,11 @@
           <div class="border-b border-slate-100 pb-3">
             <h2 class="font-display font-bold text-slate-900 text-base">Make an Online Payment</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Pay your Rent, Security Deposit, or Room Inspection Bill online. Your receipt is generated immediately and reflected across your account.
+              {% if paystack_enabled %}
+                Pay your Rent, Security Deposit, or Room Inspection Bill online via Paystack. Your receipt is generated once verified.
+              {% else %}
+                Submit your Mobile Money or Bank transfer reference below. Management will verify and credit your account shortly.
+              {% endif %}
             </p>
           </div>
 
@@ -370,13 +374,13 @@
                   </select>
                 </div>
                 <div>
-                  <label class="hf-label">MoMo Number / Reference (Optional)</label>
-                  <input type="text" name="payer_reference" placeholder="e.g., 0241234567 or MoMo Ref" class="hf-input">
+                  <label class="hf-label">MoMo Number / Transaction Reference {% if not paystack_enabled %}*{% else %}(Optional){% endif %}</label>
+                  <input type="text" name="payer_reference" {% if not paystack_enabled %}required{% endif %} placeholder="e.g., 0241234567 or MoMo Ref" class="hf-input">
                 </div>
               </div>
               <button type="submit" class="hf-btn-primary w-full h-11">
                 <i data-lucide="credit-card" class="w-4 h-4"></i>
-                <span>{% if paystack_enabled %}Pay Online Now via Paystack{% else %}Pay Now &amp; Generate Receipt{% endif %}</span>
+                <span>{% if paystack_enabled %}Pay Online Now via Paystack{% else %}Submit Payment for Verification{% endif %}</span>
               </button>
             </form>
           {% else %}

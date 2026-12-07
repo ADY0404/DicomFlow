@@ -512,7 +512,9 @@ class Phase1And2Tests(TestCase):
             reference="HF-TESTREF01",
             amount=Decimal("500.00"),
         )
-        finalized = _finalize_paystack_reference(attempt.reference)
+        finalized = _finalize_paystack_reference(
+            attempt.reference, paid_amount_pesewas=50000, currency="GHS"
+        )
         self.assertEqual(finalized.status, OnlinePaymentAttempt.Status.SUCCESS)
         self.assertIsNotNone(finalized.payment_id)
         self.assertEqual(Payment.objects.filter(tenancy=renewed).count(), 1)
@@ -878,7 +880,7 @@ class Phase1And2Tests(TestCase):
         list_resp = self.client.get(reverse("tenants:list"))
         self.assertContains(list_resp, "Deposit Due: GH₵ 250.00")
 
-        # Tenant portal hides voided inspection charge and allows online payment with immediate receipt
+        # Tenant portal hides voided inspection charge and submits manual payment for staff verification (no self-credit)
         self.client.force_login(tenancy.user)
         portal_after = self.client.get(reverse("tenants:portal"))
         self.assertNotContains(portal_after, "Cracked wardrobe door")
@@ -895,8 +897,24 @@ class Phase1And2Tests(TestCase):
             follow=True,
         )
         self.assertEqual(pay_resp.status_code, 200)
-        self.assertContains(pay_resp, "Official Payment Receipt")
-        self.assertContains(pay_resp, "250.00")
+        self.assertContains(pay_resp, "Payment reference submitted")
+
+        # Balance must remain unchanged until Finance/Admin approves the pending submission
+        fin_before_approval = Tenancy.objects.with_financials().get(pk=tenancy.pk)
+        self.assertEqual(fin_before_approval.deposit_collected, Decimal("150.00"))
+        self.assertEqual(fin_before_approval.deposit_balance, Decimal("250.00"))
+
+        from apps.payments.models import OnlinePaymentAttempt
+
+        pending_attempt = OnlinePaymentAttempt.objects.get(
+            tenancy=tenancy, payer_reference="MOMO-DEP-999", status=OnlinePaymentAttempt.Status.PENDING
+        )
+        self.client.force_login(self.owner)
+        approve_resp = self.client.post(
+            reverse("payments:portal_review", args=[pending_attempt.pk]),
+            {"decision": "approve"},
+        )
+        self.assertEqual(approve_resp.status_code, 302)
 
         fin_paid = Tenancy.objects.with_financials().get(pk=tenancy.pk)
         self.assertEqual(fin_paid.deposit_collected, Decimal("400.00"))
