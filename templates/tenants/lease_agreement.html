@@ -78,7 +78,7 @@
     {% endif %}
   </article>
 
-  {% if lease.status != 'SIGNED' %}
+  {% if lease.status != 'SIGNED' and is_owner_tenant or lease.status != 'SIGNED' and request.user.can_manage_tenants %}
     <!-- E-Signature Box -->
     <section class="hf-card p-5 space-y-4 print:hidden">
       <div class="flex items-center justify-between gap-2">
@@ -118,7 +118,7 @@
       </form>
     </section>
 
-    {% if is_staff_viewer %}
+    {% if is_staff_viewer and request.user.can_manage_tenants %}
       <details class="hf-card p-5 print:hidden">
         <summary class="cursor-pointer font-display font-bold text-sm text-slate-900">Edit Agreement Clauses (Staff Only, Before Signature)</summary>
         <form method="post" class="mt-4 space-y-3">

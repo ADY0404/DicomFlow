@@ -28,6 +28,24 @@ def normalize_ghana_phone(raw: str) -> str:
     raise ValidationError("Enter a valid Ghana phone number (e.g., 0241234567 or +233241234567).")
 
 
+GHANA_MOMO_PREFIXES = {
+    "MTN": ("24", "25", "53", "54", "55", "59"),
+    "Telecel": ("20", "50"),
+    "AT": ("26", "27", "56", "57"),
+}
+
+
+def detect_ghana_momo_network(phone_e164: str) -> str:
+    """Return Ghana Mobile Money network ('MTN', 'Telecel', 'AT', or 'Other') for a +233 number."""
+    digits = re.sub(r"[^\d]", "", phone_e164 or "")
+    if digits.startswith("233") and len(digits) == 12:
+        prefix = digits[3:5]
+        for network, prefixes in GHANA_MOMO_PREFIXES.items():
+            if prefix in prefixes:
+                return network
+    return "Other"
+
+
 class TenancyQuerySet(models.QuerySet):
     def active(self):
         return self.filter(status=Tenancy.Status.ACTIVE)
@@ -132,6 +150,14 @@ class Tenancy(models.Model):
         db_index=True,
     )
     archived_at = models.DateTimeField(null=True, blank=True)
+    gender = models.CharField(
+        max_length=16,
+        choices=[("UNSPECIFIED", "Unspecified"), ("MALE", "Male"), ("FEMALE", "Female")],
+        default="UNSPECIFIED",
+    )
+    roommate_preference = models.CharField(max_length=120, blank=True, default="")
+    consent_accepted = models.BooleanField(default=False)
+    consent_accepted_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -203,6 +229,13 @@ class Tenancy(models.Model):
             f"Your outstanding balance is GH₵ {balance:,.2f}. Thank you."
         )
         return f"https://wa.me/{wa_digits}?text={quote(msg)}"
+
+    @property
+    def masked_id_number(self) -> str:
+        raw = (self.id_number or "").strip()
+        if len(raw) <= 4 or raw == "REDACTED":
+            return raw
+        return f"{raw[:4]}{'*' * max(3, len(raw) - 6)}{raw[-2:]}"
 
     def __str__(self):
         return f"{self.full_name} — {self.room}"
@@ -493,3 +526,59 @@ class SecretaryTask(models.Model):
 
     def __str__(self):
         return f"Follow-up: {self.tenancy.full_name} ({self.get_status_display()})"
+
+
+class WaitlistEntry(models.Model):
+    """Waitlist & optional hold-fee reservation for full hostels or rooms."""
+
+    class Status(models.TextChoices):
+        WAITING = "WAITING", "Waiting"
+        OFFERED = "OFFERED", "Room Offered"
+        CONVERTED = "CONVERTED", "Converted to Tenancy"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostel = models.ForeignKey("hostels.Hostel", on_delete=models.CASCADE, related_name="waitlist_entries")
+    preferred_room = models.ForeignKey(
+        "hostels.Room", null=True, blank=True, on_delete=models.SET_NULL, related_name="waitlist_entries"
+    )
+    full_name = models.CharField(max_length=150)
+    phone_e164 = models.CharField(max_length=20)
+    email = models.EmailField(blank=True, default="")
+    gender = models.CharField(
+        max_length=16,
+        choices=[("UNSPECIFIED", "Unspecified"), ("MALE", "Male"), ("FEMALE", "Female")],
+        default="UNSPECIFIED",
+    )
+    hold_fee = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.WAITING, db_index=True)
+    notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["status", "created_at"]
+
+    def __str__(self):
+        return f"Waitlist: {self.full_name} ({self.hostel.name})"
+
+
+class RecurringMaintenanceJob(models.Model):
+    """Scheduled recurring facility jobs such as water tank cleaning, fumigation, and generator servicing."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostel = models.ForeignKey("hostels.Hostel", on_delete=models.CASCADE, related_name="recurring_jobs")
+    title = models.CharField(max_length=140)
+    interval_days = models.PositiveIntegerField(default=90)
+    next_due_date = models.DateField(db_index=True)
+    last_completed_at = models.DateTimeField(null=True, blank=True)
+    estimated_cost = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    vendor_name = models.CharField(max_length=120, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["next_due_date", "title"]
+
+    def __str__(self):
+        return f"{self.title} ({self.hostel.name}) - Due {self.next_due_date}"

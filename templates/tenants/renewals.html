@@ -41,7 +41,7 @@
           <span class="text-[11px] text-slate-400">Submitted {{ d.submitted_at|date:"d M Y" }}</span>
         </div>
 
-        {% if d.status == 'PENDING' %}
+        {% if d.status == 'PENDING' and request.user.can_manage_tenants %}
           <div class="pt-3 border-t border-slate-100 space-y-3">
             <form method="post" action="{% url 'tenants:process_renewal' d.pk %}"
                   class="flex flex-wrap items-end gap-3">

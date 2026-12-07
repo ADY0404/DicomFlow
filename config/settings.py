@@ -183,6 +183,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "/staff/"
 LOGIN_REDIRECT_URL = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/staff/"
+ADMIN_URL = os.getenv("ADMIN_URL", "admin/").strip().lstrip("/")
+if not ADMIN_URL.endswith("/"):
+    ADMIN_URL += "/"
 
 # Email (Brevo via django-anymail when BREVO_API_KEY is set; console fallback in local dev)
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
@@ -222,6 +225,47 @@ CACHES = {
         "TIMEOUT": 15,
     }
 }
+
+# Session timeout (8 hours idle expiry, sliding window)
+SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE", "28800"))
+SESSION_SAVE_EVERY_REQUEST = True
+
+# Structured logging
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "structured": {
+            "format": "%(asctime)s level=%(levelname)s logger=%(name)s msg=%(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "structured",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": os.getenv("LOG_LEVEL", "INFO"),
+    },
+}
+
+# Optional Sentry error monitoring (activates when SENTRY_DSN is set and sentry-sdk is installed)
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+if SENTRY_DSN and not IS_TEST_CMD:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration()],
+            traces_sample_rate=0.1,
+            send_default_pii=False,
+        )
+    except ImportError:
+        pass
 
 # Production security defaults
 if not DEBUG and not IS_TEST_CMD:

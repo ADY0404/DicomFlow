@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.http import HttpResponseForbidden
@@ -25,10 +26,10 @@ User = get_user_model()
 @staff_required
 def room_occupancy_view(request):
     hostel_id = request.GET.get("hostel", "")
-    hostels = Hostel.objects.filter(is_active=True)
+    hostels = request.user.accessible_hostels()
 
     rooms_qs = (
-        Room.objects.filter(is_active=True)
+        Room.objects.filter(is_active=True, hostel__in=hostels)
         .select_related("hostel")
         .with_occupancy()
         .order_by("hostel__name", "floor", "room_number")
@@ -352,6 +353,12 @@ def create_staff_view(request):
         messages.error(request, "Full name, valid email, and a password (min 8 characters) are required.")
         return _rbac_redirect(request)
 
+    try:
+        validate_password(password)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return _rbac_redirect(request)
+
     if User.objects.filter(email=email).exists():
         messages.error(request, f"An account with email '{email}' already exists.")
         return _rbac_redirect(request)
@@ -375,6 +382,7 @@ def create_staff_view(request):
         phone_e164=phone,
         role=role,
         is_staff=(role == User.Role.ADMIN),
+        must_change_password=True,
     )
     messages.success(
         request,
@@ -395,6 +403,11 @@ def reset_staff_password_view(request, pk):
     new_password = request.POST.get("new_password", "")
     if len(new_password) < 8:
         messages.error(request, "New password must be at least 8 characters.")
+        return _rbac_redirect(request)
+    try:
+        validate_password(new_password, user=staff)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
         return _rbac_redirect(request)
     staff.set_password(new_password)
     staff.save(update_fields=["password"])

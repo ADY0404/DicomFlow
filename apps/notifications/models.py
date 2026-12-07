@@ -259,3 +259,65 @@ def log_activity(user, action: str, details: str = "", category: str = ActivityL
         details=details or "",
         category=category,
     )
+
+
+class MessageDeliveryLog(models.Model):
+    """Delivery audit log for outbound emails, SMS, and push notifications."""
+
+    class Channel(models.TextChoices):
+        EMAIL = "EMAIL", "Email"
+        SMS = "SMS", "SMS"
+        PUSH = "PUSH", "Web Push"
+
+    class Status(models.TextChoices):
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    channel = models.CharField(max_length=12, choices=Channel.choices, db_index=True)
+    recipient = models.CharField(max_length=180)
+    subject = models.CharField(max_length=200, blank=True, default="")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SENT, db_index=True)
+    error_message = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"[{self.channel}:{self.status}] {self.recipient}"
+
+
+def send_tracked_email(subject: str, message: str, recipient_list: list[str], from_email: str | None = None) -> bool:
+    """Send an email and record the delivery outcome in MessageDeliveryLog instead of silently swallowing errors."""
+    from django.conf import settings as django_settings
+    from django.core.mail import send_mail
+
+    recipients = [r.strip() for r in (recipient_list or []) if r and r.strip()]
+    if not recipients:
+        return False
+    sender = from_email or django_settings.DEFAULT_FROM_EMAIL
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=sender,
+            recipient_list=recipients,
+            fail_silently=False,
+        )
+        MessageDeliveryLog.objects.create(
+            channel=MessageDeliveryLog.Channel.EMAIL,
+            recipient=", ".join(recipients)[:180],
+            subject=subject[:200],
+            status=MessageDeliveryLog.Status.SENT,
+        )
+        return True
+    except Exception as exc:
+        MessageDeliveryLog.objects.create(
+            channel=MessageDeliveryLog.Channel.EMAIL,
+            recipient=", ".join(recipients)[:180],
+            subject=subject[:200],
+            status=MessageDeliveryLog.Status.FAILED,
+            error_message=str(exc)[:500],
+        )
+        return False

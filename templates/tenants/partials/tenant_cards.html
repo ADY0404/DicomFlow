@@ -3,7 +3,7 @@
   <div class="space-y-3">
     {% for t in tenancies %}
       <!-- Clean Full-Width Rectangular Debtor Card -->
-      <article class="hf-card px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-teal-600/50 transition-colors">
+      <article class="hf-card hf-card-container px-4 sm:px-5 py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 hover:border-teal-600/50 transition-colors">
         <!-- Left: Avatar, Name, Room & Badges -->
         <div class="flex items-center gap-3.5 min-w-0 lg:w-[34%] shrink-0">
           {% if t.profile_picture %}
@@ -67,18 +67,15 @@
           {% endif %}
         </div>
 
-        <!-- Right: Compact Action Row -->
+        <!-- Right: Touch-Friendly Action Row -->
         <div class="flex flex-wrap items-center lg:justify-end gap-2 shrink-0">
-          <a href="{% url 'tenants:detail' t.pk %}" class="hf-btn-secondary h-8 px-2.5 text-xs">
-            <span>Profile</span>
-          </a>
           {% if request.user.role == 'FINANCE_OFFICER' or not request.user.can_manage_comms %}
             {% if t.balance > 0 or t.deposit_balance > 0 or t.damage_balance_total > 0 %}
               <form method="post" action="{% url 'tenants:reassign_secretary' t.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{% url 'tenants:list' %}">
                 <button type="submit"
-                        class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">
+                        class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 sm:px-3 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">
                   <i data-lucide="forward" class="w-3.5 h-3.5"></i>
                   <span>Reassign</span>
                 </button>
@@ -89,7 +86,7 @@
               <form method="post" action="{% url 'tenants:send_email_reminder' t.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{% url 'tenants:list' %}">
-                <button type="submit" class="hf-btn-secondary h-8 px-2.5 text-xs">
+                <button type="submit" class="hf-btn-secondary min-h-[44px] sm:min-h-[36px] h-auto px-3.5 sm:px-3 text-xs">
                   <i data-lucide="mail" class="w-3.5 h-3.5"></i>
                   <span>Email</span>
                 </button>
@@ -97,16 +94,18 @@
             {% endif %}
             {% if t.wa_url %}
               <a href="{{ t.wa_url }}" target="_blank" rel="noopener"
-                 class="inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-[#25D366] hover:bg-[#1fb85a] text-white text-xs font-bold transition">
+                 class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 sm:px-3 rounded-md bg-[#0B7A5A] hover:bg-[#096349] text-white text-xs font-bold transition">
                 <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
                 <span>WhatsApp</span>
               </a>
             {% endif %}
           {% endif %}
-          <a href="{% url 'payments:create' %}?tenancy={{ t.pk }}" class="hf-btn-primary h-8 px-3 text-xs">
-            <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
-            <span>Pay</span>
-          </a>
+          {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
+            <a href="{% url 'payments:create' %}?tenancy={{ t.pk }}" class="hf-btn-primary min-h-[44px] sm:min-h-[36px] h-auto px-4 sm:px-3 text-xs">
+              <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+              <span>Pay</span>
+            </a>
+          {% endif %}
         </div>
       </article>
     {% endfor %}

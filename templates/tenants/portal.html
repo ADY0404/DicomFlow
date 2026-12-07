@@ -12,21 +12,31 @@
         <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">HostelFlow</span>
       </a>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <a href="{% url 'notifications:messages' %}"
+        <a href="{% url 'notifications:messages' %}" aria-label="Messages"
            class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Messages</span>
           <span data-unread-msg-badge class="{% if not unread_messages_count %}hidden{% endif %} px-1.5 py-0.5 rounded-md bg-teal-700 text-white text-[10px] font-bold leading-none">{{ unread_messages_count|default:0 }}</span>
         </a>
-        <a href="{% url 'notifications:my_activity' %}"
+        <a href="{% url 'notifications:my_activity' %}" aria-label="My Activity"
            class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
           <i data-lucide="activity" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Activity</span>
         </a>
-        <form method="post" action="{% url 'logout' %}" onsubmit="if (window.caches) { caches.delete('hostelflow-pages-v2'); }">
+        <button type="button" onclick="toggleWebPush()" aria-label="Toggle Push Alerts"
+                class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
+          <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline" data-push-label>Enable Push Alerts</span>
+        </button>
+        <a href="{% url 'tenants:my_data_export' %}" aria-label="Download My Data" title="Download My Data (JSON)"
+           class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">My Data</span>
+        </a>
+        <form method="post" action="{% url 'logout' %}" onsubmit="if (window.hfClearCachesOnLogout) hfClearCachesOnLogout();">
           {% csrf_token %}
           <input type="hidden" name="next" value="{% url 'tenants:portal_login' %}">
-          <button type="submit" class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-3 py-1.5 text-xs font-semibold transition-colors">
+          <button type="submit" aria-label="Sign Out" class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-3 py-1.5 text-xs font-semibold transition-colors">
             <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">Sign Out</span>
           </button>

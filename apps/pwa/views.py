@@ -10,9 +10,8 @@ def manifest_view(request):
         "start_url": "/dashboard/",
         "scope": "/",
         "display": "standalone",
-        "orientation": "portrait-primary",
         "background_color": "#0F172A",
-        "theme_color": "#0D9488",
+        "theme_color": "#0F766E",
         "icons": [
             {
                 "src": "/static/pwa/icon-192.png",
@@ -39,13 +38,12 @@ def manifest_view(request):
 
 def service_worker_view(request):
     sw_js = """
-const STATIC_CACHE = 'hostelflow-static-v3';
-const PAGE_CACHE = 'hostelflow-pages-v3';
+const STATIC_CACHE = 'hostelflow-static-v5';
 const OFFLINE_URL = '/offline/';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll([OFFLINE_URL, '/static/pwa/icon.svg']))
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll([OFFLINE_URL, '/static/pwa/icon.svg', '/static/pwa/badge-96.png']))
   );
   self.skipWaiting();
 });
@@ -55,7 +53,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== STATIC_CACHE && k !== PAGE_CACHE)
+          .filter((k) => k !== STATIC_CACHE)
           .map((k) => caches.delete(k))
       )
     )
@@ -87,24 +85,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Never cache authenticated HTML pages; serve offline fallback when disconnected
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((resp) => {
-          if (resp.ok && !url.pathname.startsWith('/login') && !url.pathname.startsWith('/staff')) {
-            const clone = resp.clone();
-            caches.open(PAGE_CACHE).then((c) => c.put(request, clone));
-          }
-          return resp;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match(OFFLINE_URL)))
+      fetch(request).catch(() => caches.match(OFFLINE_URL))
     );
   }
 });
 
-// True Background Web Push Notifications (VAPID)
+// True Background Web Push Notifications (VAPID) + Closed-App Icon Badge
 self.addEventListener('push', (event) => {
-  let data = { title: 'HostelFlow', body: 'You have a new update.', url: '/dashboard/' };
+  let data = { title: 'HostelFlow', body: 'You have a new update.', url: '/dashboard/', tag: 'hf-general', badge: 0 };
   try {
     if (event.data) {
       data = Object.assign(data, event.data.json());
@@ -112,15 +103,41 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     if (event.data) data.body = event.data.text();
   }
-  event.waitUntil(
-    self.registration.showNotification(data.title || 'HostelFlow', {
+  event.waitUntil((async () => {
+    await self.registration.showNotification(data.title || 'HostelFlow', {
       body: data.body || '',
       icon: '/static/pwa/icon-192.png',
-      badge: '/static/pwa/icon-192.png',
+      badge: '/static/pwa/badge-96.png',
+      tag: data.tag || 'hf-general',
+      renotify: true,
       data: { url: data.url || '/dashboard/' },
       vibrate: [100, 50, 100],
-    })
-  );
+    });
+    if ('setAppBadge' in self.navigator) {
+      const badgeCount = Number(data.badge || 0);
+      if (badgeCount > 0) {
+        await self.navigator.setAppBadge(badgeCount).catch(() => {});
+      } else if ('clearAppBadge' in self.navigator) {
+        await self.navigator.clearAppBadge().catch(() => {});
+      }
+    }
+  })());
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const sub = await self.registration.pushManager.subscribe(
+        event.oldSubscription ? event.oldSubscription.options : { userVisibleOnly: true }
+      );
+      await fetch('/notifications/push/subscribe/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(sub.toJSON()),
+      });
+    } catch (e) {}
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

@@ -8,10 +8,12 @@
       <h1 class="font-display text-2xl font-bold text-slate-900">Record Payment</h1>
       <p class="text-xs text-slate-500 mt-0.5">Logged under: <strong class="text-slate-800">{{ request.user.full_name }}</strong></p>
     </div>
-    <a href="{% url 'payments:bulk_create' %}" class="hf-btn-secondary">
-      <i data-lucide="layers" class="w-4 h-4"></i>
-      <span>Bulk Mode</span>
-    </a>
+    {% if request.user.can_manage_finance %}
+      <a href="{% url 'payments:bulk_create' %}" class="hf-btn-secondary">
+        <i data-lucide="layers" class="w-4 h-4"></i>
+        <span>Bulk Mode</span>
+      </a>
+    {% endif %}
   </div>
 
   <div class="hf-card p-6">
@@ -23,7 +25,10 @@
       </div>
     {% endif %}
 
-    <form method="post" class="space-y-5">
+    <form method="post" data-offline-queue class="space-y-5">
+      <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
+        Tip: Works on slow or offline connections. If you lose internet while recording a payment, it is queued locally and syncs automatically when you reconnect.
+      </p>
       {% csrf_token %}
 
       <!-- Tenant Selector -->

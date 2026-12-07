@@ -51,15 +51,16 @@ class Hostel(models.Model):
 
 class RoomQuerySet(models.QuerySet):
     def with_occupancy(self):
+        confirmed_active = Q(tenancies__status="ACTIVE", tenancies__is_confirmed=True)
         return self.annotate(
             active_occupants=Count(
                 "tenancies",
-                filter=Q(tenancies__status="ACTIVE"),
+                filter=confirmed_active,
                 distinct=True,
             ),
             vacancies=F("capacity") - Count(
                 "tenancies",
-                filter=Q(tenancies__status="ACTIVE"),
+                filter=confirmed_active,
                 distinct=True,
             ),
         )

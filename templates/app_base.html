@@ -1,31 +1,74 @@
 {% extends "base.html" %}
 {% block body %}
 <div class="min-h-[100dvh] flex bg-[#f6f8fa] dark:bg-slate-950 overflow-x-clip print:block print:bg-white">
-  <!-- Executive Dark-Slate Left Side Panel (Desktop) -->
-  <aside id="desktop-sidebar" class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-slate-900 text-slate-300 border-r border-slate-800 z-30 transition-transform duration-200 print:hidden">
+  <!-- Compact Icon Rail (Tablets 768px-1023px & Small Laptops 1024px-1279px) -->
+  <aside id="tablet-rail" hx-boost="true" aria-label="Compact navigation"
+         class="hidden md:flex xl:hidden flex-col items-center w-16 fixed inset-y-0 left-0 bg-slate-900 text-slate-300 border-r border-slate-800 z-30 py-3 gap-2 print:hidden">
+    <a href="{% url 'dashboard' %}" title="Dashboard" aria-label="Dashboard"
+       class="inline-flex h-10 w-10 items-center justify-center rounded-md bg-teal-700 text-white mb-2">
+      <i data-lucide="building-2" class="w-5 h-5"></i>
+    </a>
+    <a href="{% url 'dashboard' %}" title="Dashboard" aria-label="Dashboard"
+       class="h-11 w-11 rounded-md flex items-center justify-center {% if request.resolver_match.url_name == 'dashboard' %}bg-slate-800 text-teal-400{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+      <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+    </a>
+    <a href="{% url 'tenants:list' %}" title="Residents & Debtors" aria-label="Residents"
+       class="h-11 w-11 rounded-md flex items-center justify-center {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'tenants' %}bg-slate-800 text-teal-400{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+      <i data-lucide="users" class="w-5 h-5"></i>
+    </a>
+    <a href="{% url 'hostels:rooms' %}" title="Rooms & Occupancy" aria-label="Rooms"
+       class="h-11 w-11 rounded-md flex items-center justify-center {% if request.resolver_match.url_name == 'rooms' %}bg-slate-800 text-teal-400{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+      <i data-lucide="door-open" class="w-5 h-5"></i>
+    </a>
+    {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
+      <a href="{% url 'payments:create' %}" title="Record Payment" aria-label="Record Payment"
+         class="h-11 w-11 rounded-md flex items-center justify-center bg-teal-700 hover:bg-teal-600 text-white">
+        <i data-lucide="plus" class="w-5 h-5"></i>
+      </a>
+    {% endif %}
+    {% if request.user.can_manage_finance %}
+      <a href="{% url 'payments:list' %}" title="Payments Ledger" aria-label="Payments Ledger"
+         class="h-11 w-11 rounded-md flex items-center justify-center {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'payments' %}bg-slate-800 text-teal-400{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+        <i data-lucide="receipt" class="w-5 h-5"></i>
+      </a>
+    {% endif %}
+    <a href="{% url 'notifications:messages' %}" title="Messages" aria-label="Messages"
+       class="h-11 w-11 rounded-md flex items-center justify-center {% if request.resolver_match.url_name == 'messages' %}bg-slate-800 text-teal-400{% else %}text-slate-300 hover:bg-slate-800 hover:text-white{% endif %}">
+      <i data-lucide="message-square" class="w-5 h-5"></i>
+    </a>
+    <button type="button" onclick="toggleMobileDrawer(true)" title="All Menu Items" aria-label="Open full navigation menu"
+            class="mt-auto h-11 w-11 rounded-md flex items-center justify-center text-slate-300 hover:bg-slate-800 hover:text-white">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </aside>
+
+  <!-- Executive Dark-Slate Left Side Panel (Desktop >= 1280px) -->
+  <aside id="desktop-sidebar" class="hidden xl:flex xl:flex-col xl:w-64 xl:fixed xl:inset-y-0 bg-slate-900 text-slate-300 border-r border-slate-800 z-30 transition-transform duration-200 print:hidden">
     <!-- Brand -->
     <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
       <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5">
-        <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-600 text-white">
+        <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white">
           <i data-lucide="building-2" class="w-4 h-4"></i>
         </span>
         <span class="font-display font-bold tracking-tight text-white text-lg">HostelFlow</span>
       </a>
     </div>
 
-    {% if request.user.can_manage_finance %}
+    {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
       <!-- Primary Finance Actions -->
       <div class="p-4 border-b border-slate-800/80 space-y-2">
         <a href="{% url 'payments:create' %}"
-           class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-md bg-teal-600 hover:bg-teal-500 text-white px-3 text-sm font-semibold transition-colors">
+           class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-md bg-teal-700 hover:bg-teal-800 text-white px-3 text-sm font-semibold transition-colors">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>Record Payment</span>
         </a>
-        <a href="{% url 'payments:bulk_create' %}"
-           class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 text-xs font-medium transition-colors">
-          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-          <span>Bulk Record Payments</span>
-        </a>
+        {% if request.user.can_manage_finance %}
+          <a href="{% url 'payments:bulk_create' %}"
+             class="w-full inline-flex items-center justify-center gap-2 h-9 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 text-xs font-medium transition-colors">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span>Bulk Entry</span>
+          </a>
+        {% endif %}
       </div>
     {% endif %}
 
@@ -47,28 +90,32 @@
           <a href="{% url 'tenants:list' %}"
              class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'tenants' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
             <i data-lucide="users" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'tenants' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-            <span>Debtors</span>
+            <span>{% if request.user.can_manage_finance %}Debtors{% else %}Residents{% endif %}</span>
           </a>
-          <a href="{% url 'tenants:accounts' %}"
-             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'accounts' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-            <i data-lucide="user-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'accounts' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-            <span>Tenant Accounts</span>
-          </a>
+          {% if request.user.can_manage_tenants %}
+            <a href="{% url 'tenants:accounts' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'accounts' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="user-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'accounts' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>Tenant Accounts</span>
+            </a>
+          {% endif %}
           <a href="{% url 'hostels:rooms' %}"
              class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'rooms' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
             <i data-lucide="door-open" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'rooms' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
             <span>Rooms &amp; Occupancy</span>
           </a>
-          <a href="{% url 'tenants:renewals' %}"
-             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'renewals' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-            <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'renewals' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-            <span>Renewals &amp; Move-Outs</span>
-          </a>
-          <a href="{% url 'tenants:maintenance_list' %}"
-             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'maintenance_list' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-            <i data-lucide="wrench" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'maintenance_list' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-            <span>Maintenance Issues</span>
-          </a>
+          {% if request.user.can_manage_tenants %}
+            <a href="{% url 'tenants:renewals' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'renewals' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'renewals' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>Renewals &amp; Move-Outs</span>
+            </a>
+            <a href="{% url 'tenants:maintenance_list' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'maintenance_list' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="wrench" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'maintenance_list' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>Maintenance Issues</span>
+            </a>
+          {% endif %}
           <a href="{% url 'notifications:my_activity' %}"
              class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'my_activity' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
             <i data-lucide="activity" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'my_activity' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
@@ -91,7 +138,7 @@
               <i data-lucide="message-square" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'messages' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
               <span>Messaging Portal</span>
             </span>
-            <span data-unread-msg-badge class="{% if not unread_messages_count %}hidden{% endif %} px-1.5 py-0.5 rounded-md bg-teal-600 text-white text-[11px] font-bold leading-none">{{ unread_messages_count|default:0 }}</span>
+            <span data-unread-msg-badge class="{% if not unread_messages_count %}hidden{% endif %} px-1.5 py-0.5 rounded-md bg-teal-700 text-white text-[11px] font-bold leading-none">{{ unread_messages_count|default:0 }}</span>
           </a>
           <a href="{% url 'hostels:announcements' %}"
              class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'announcements' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
@@ -109,40 +156,64 @@
       </div>
 
       <!-- Group 3: Finance & Reports -->
-      <div class="space-y-1" data-nav-group="finance">
-        <button type="button" onclick="toggleNavGroup('finance')"
-                class="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
-          <span>Finance &amp; Reports</span>
-          <i data-lucide="chevron-down" data-nav-chevron="finance" class="w-3.5 h-3.5 transition-transform duration-200"></i>
-        </button>
-        <div data-nav-panel="finance" class="space-y-0.5">
-          <a href="{% url 'payments:list' %}"
-             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'payments' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-            <i data-lucide="receipt" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'payments' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-            <span>Payments Ledger</span>
-          </a>
-          <a href="{% url 'payments:monthly_statement' %}"
-             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'monthly_statement' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-            <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'monthly_statement' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-            <span>Monthly Statement</span>
-          </a>
-          <a href="{% url 'payments:analytics' %}"
-             class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'analytics' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'analytics' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-            <span>Analytics &amp; Reports</span>
-          </a>
-          {% if request.user.can_manage_finance %}
-            <a href="{% url 'payments:expenses' %}"
-               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'expenses' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-              <i data-lucide="trending-down" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'expenses' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-              <span>Hostel Expenses</span>
+      {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
+        <div class="space-y-1" data-nav-group="finance">
+          <button type="button" onclick="toggleNavGroup('finance')"
+                  class="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
+            <span>{% if request.user.can_manage_finance %}Finance &amp; Reports{% else %}Cash Collection{% endif %}</span>
+            <i data-lucide="chevron-down" data-nav-chevron="finance" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+          </button>
+          <div data-nav-panel="finance" class="space-y-0.5">
+            {% if request.user.can_manage_finance %}
+              <a href="{% url 'payments:list' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'payments' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="receipt" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'payments' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Payments Ledger</span>
+              </a>
+              <a href="{% url 'payments:monthly_statement' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'monthly_statement' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'monthly_statement' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Monthly Statement</span>
+              </a>
+              <a href="{% url 'payments:analytics' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'analytics' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'analytics' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Analytics &amp; Reports</span>
+              </a>
+              <a href="{% url 'payments:expenses' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'expenses' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="trending-down" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'expenses' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Hostel Expenses</span>
+              </a>
+              <a href="{% url 'payments:approvals' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'approvals' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="check-check" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                <span>Approvals Queue</span>
+              </a>
+            {% endif %}
+            <a href="{% url 'payments:cashup' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'cashup' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="wallet" class="w-4 h-4 shrink-0 text-slate-400"></i>
+              <span>Daily Cash-Up</span>
             </a>
-          {% endif %}
+            {% if request.user.can_manage_finance %}
+              <a href="{% url 'payments:utilities' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'utilities' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="zap" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                <span>Utilities (ECG/GWCL)</span>
+              </a>
+              <a href="{% url 'payments:payment_plans' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'payment_plans' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="calendar-range" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                <span>Payment Plans</span>
+              </a>
+            {% endif %}
+          </div>
         </div>
-      </div>
+      {% endif %}
 
       <!-- Group 4: Administration -->
-      {% if request.user.role != 'FINANCE_OFFICER' or request.user.can_manage_system %}
+      {% if request.user.can_manage_system %}
         <div class="space-y-1" data-nav-group="admin">
           <button type="button" onclick="toggleNavGroup('admin')"
                   class="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
@@ -150,30 +221,30 @@
             <i data-lucide="chevron-down" data-nav-chevron="admin" class="w-3.5 h-3.5 transition-transform duration-200"></i>
           </button>
           <div data-nav-panel="admin" class="space-y-0.5">
-            {% if request.user.role != 'FINANCE_OFFICER' %}
-              <a href="{% url 'hostels:posters' %}" hx-boost="false"
-                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'posters' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-                <i data-lucide="qr-code" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'posters' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-                <span>QR Code Posters</span>
-              </a>
-            {% endif %}
-            {% if request.user.can_manage_system %}
-              <a href="{% url 'hostels:staff_rbac' %}"
-                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'staff_rbac' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-                <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'staff_rbac' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-                <span>Staff &amp; RBAC</span>
-              </a>
+            <a href="{% url 'hostels:staff_rbac' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'staff_rbac' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'staff_rbac' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>Staff &amp; RBAC</span>
+            </a>
+            {% if request.user.is_owner %}
               <a href="{% url 'hostels:import_excel' %}"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'import_excel' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
                 <i data-lucide="upload" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'import_excel' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
                 <span>Import Excel (.xlsx)</span>
               </a>
-              <a href="{% url 'hostels:settings' %}"
-                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'settings' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-                <i data-lucide="settings" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'settings' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-                <span>Hostel Settings</span>
+              <a href="{% url 'payments:audit_log' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'audit_log' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'audit_log' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Audit Log</span>
               </a>
-              <a href="/admin/" hx-boost="false"
+            {% endif %}
+            <a href="{% url 'hostels:settings' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'settings' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="settings" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'settings' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>Hostel Settings</span>
+            </a>
+            {% if request.user.is_owner and request.user.is_staff %}
+              <a href="{% url 'admin:index' %}" hx-boost="false"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
                 <i data-lucide="shield" class="w-4 h-4 shrink-0 text-slate-400"></i>
                 <span>Database Admin</span>
@@ -196,7 +267,12 @@
             <i data-lucide="globe" class="w-4 h-4 shrink-0 text-slate-400"></i>
             <span>Public Website</span>
           </a>
-          {% if request.user.role != 'FINANCE_OFFICER' %}
+          {% if request.user.role != 'FINANCE_OFFICER' and request.user.can_manage_tenants or request.user.role != 'FINANCE_OFFICER' and request.user.can_manage_comms %}
+            <a href="{% url 'hostels:posters' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'posters' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="qr-code" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'posters' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>QR Code Posters</span>
+            </a>
             <a href="{% url 'tenants:register' %}" target="_blank"
                class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
               <i data-lucide="user-plus" class="w-4 h-4 shrink-0 text-slate-400"></i>
@@ -213,9 +289,9 @@
     </nav>
   </aside>
 
-  <!-- Mobile Slide-Over Side Panel -->
-  <div id="mobile-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/60 z-40 lg:hidden print:hidden" onclick="toggleMobileDrawer(false)"></div>
-  <aside id="mobile-drawer" class="hidden fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-slate-900 text-slate-200 border-r border-slate-800 z-50 flex-col lg:hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] print:hidden">
+  <!-- Mobile & Tablet Slide-Over Side Panel -->
+  <div id="mobile-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/60 z-40 xl:hidden print:hidden" onclick="toggleMobileDrawer(false)"></div>
+  <aside id="mobile-drawer" class="hidden fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-slate-900 text-slate-200 border-r border-slate-800 z-50 flex-col xl:hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] print:hidden">
     <div class="h-14 px-4 flex items-center justify-between border-b border-slate-800 shrink-0">
       <span class="font-display font-bold text-white">HostelFlow</span>
       <button type="button" onclick="toggleMobileDrawer(false)" class="p-1.5 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close menu">
@@ -231,11 +307,15 @@
         </button>
         <div data-nav-panel="overview" class="space-y-0.5">
           <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="layout-dashboard" class="w-4 h-4 text-slate-400"></i>Dashboard</a>
-          <a href="{% url 'tenants:list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="users" class="w-4 h-4 text-slate-400"></i>Debtors</a>
-          <a href="{% url 'tenants:accounts' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="user-check" class="w-4 h-4 text-slate-400"></i>Tenant Accounts</a>
+          <a href="{% url 'tenants:list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="users" class="w-4 h-4 text-slate-400"></i>{% if request.user.can_manage_finance %}Debtors{% else %}Residents{% endif %}</a>
+          {% if request.user.can_manage_tenants %}
+            <a href="{% url 'tenants:accounts' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="user-check" class="w-4 h-4 text-slate-400"></i>Tenant Accounts</a>
+          {% endif %}
           <a href="{% url 'hostels:rooms' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="door-open" class="w-4 h-4 text-slate-400"></i>Rooms &amp; Occupancy</a>
-          <a href="{% url 'tenants:renewals' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="refresh-cw" class="w-4 h-4 text-slate-400"></i>Renewals &amp; Move-Outs</a>
-          <a href="{% url 'tenants:maintenance_list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i>Maintenance Issues</a>
+          {% if request.user.can_manage_tenants %}
+            <a href="{% url 'tenants:renewals' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="refresh-cw" class="w-4 h-4 text-slate-400"></i>Renewals &amp; Move-Outs</a>
+            <a href="{% url 'tenants:maintenance_list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i>Maintenance Issues</a>
+          {% endif %}
           <a href="{% url 'notifications:my_activity' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="activity" class="w-4 h-4 text-slate-400"></i>My Activity</a>
         </div>
       </div>
@@ -249,7 +329,7 @@
         <div data-nav-panel="comms" class="space-y-0.5">
           <a href="{% url 'notifications:messages' %}" class="flex items-center justify-between gap-2 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800">
             <span class="flex items-center gap-2.5"><i data-lucide="message-square" class="w-4 h-4 text-slate-400"></i>Messaging Portal</span>
-            <span data-unread-msg-badge class="{% if not unread_messages_count %}hidden{% endif %} px-1.5 py-0.5 rounded-md bg-teal-600 text-white text-[11px] font-bold leading-none">{{ unread_messages_count|default:0 }}</span>
+            <span data-unread-msg-badge class="{% if not unread_messages_count %}hidden{% endif %} px-1.5 py-0.5 rounded-md bg-teal-700 text-white text-[11px] font-bold leading-none">{{ unread_messages_count|default:0 }}</span>
           </a>
           <a href="{% url 'hostels:announcements' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="megaphone" class="w-4 h-4 text-slate-400"></i>Notice Board</a>
           {% if request.user.can_manage_comms and request.user.role != 'FINANCE_OFFICER' %}
@@ -258,26 +338,33 @@
         </div>
       </div>
 
-      <div class="space-y-1" data-nav-group="finance">
-        <button type="button" onclick="toggleNavGroup('finance')"
-                class="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
-          <span>Finance &amp; Reports</span>
-          <i data-lucide="chevron-down" data-nav-chevron="finance" class="w-3.5 h-3.5 transition-transform duration-200"></i>
-        </button>
-        <div data-nav-panel="finance" class="space-y-0.5">
-          <a href="{% url 'payments:list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="receipt" class="w-4 h-4 text-slate-400"></i>Payments Ledger</a>
-          {% if request.user.can_manage_finance %}
-            <a href="{% url 'payments:bulk_create' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>Bulk Record Payments</a>
-          {% endif %}
-          <a href="{% url 'payments:monthly_statement' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-400"></i>Monthly Statement</a>
-          <a href="{% url 'payments:analytics' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>Analytics &amp; Reports</a>
-          {% if request.user.can_manage_finance %}
-            <a href="{% url 'payments:expenses' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="trending-down" class="w-4 h-4 text-slate-400"></i>Hostel Expenses</a>
-          {% endif %}
+      {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
+        <div class="space-y-1" data-nav-group="finance">
+          <button type="button" onclick="toggleNavGroup('finance')"
+                  class="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
+            <span>{% if request.user.can_manage_finance %}Finance &amp; Reports{% else %}Cash Collection{% endif %}</span>
+            <i data-lucide="chevron-down" data-nav-chevron="finance" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+          </button>
+          <div data-nav-panel="finance" class="space-y-0.5">
+            <a href="{% url 'payments:create' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="plus" class="w-4 h-4 text-slate-400"></i>Record Payment</a>
+            {% if request.user.can_manage_finance %}
+              <a href="{% url 'payments:list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="receipt" class="w-4 h-4 text-slate-400"></i>Payments Ledger</a>
+              <a href="{% url 'payments:bulk_create' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>Bulk Record Payments</a>
+              <a href="{% url 'payments:monthly_statement' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-400"></i>Monthly Statement</a>
+              <a href="{% url 'payments:analytics' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>Analytics &amp; Reports</a>
+              <a href="{% url 'payments:expenses' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="trending-down" class="w-4 h-4 text-slate-400"></i>Hostel Expenses</a>
+              <a href="{% url 'payments:approvals' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="check-check" class="w-4 h-4 text-slate-400"></i>Approvals Queue</a>
+            {% endif %}
+            <a href="{% url 'payments:cashup' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="wallet" class="w-4 h-4 text-slate-400"></i>Daily Cash-Up</a>
+            {% if request.user.can_manage_finance %}
+              <a href="{% url 'payments:utilities' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="zap" class="w-4 h-4 text-slate-400"></i>Utilities (ECG/GWCL)</a>
+              <a href="{% url 'payments:payment_plans' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="calendar-range" class="w-4 h-4 text-slate-400"></i>Payment Plans</a>
+            {% endif %}
+          </div>
         </div>
-      </div>
+      {% endif %}
 
-      {% if request.user.role != 'FINANCE_OFFICER' or request.user.can_manage_system %}
+      {% if request.user.can_manage_system %}
         <div class="space-y-1" data-nav-group="admin">
           <button type="button" onclick="toggleNavGroup('admin')"
                   class="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
@@ -285,18 +372,22 @@
             <i data-lucide="chevron-down" data-nav-chevron="admin" class="w-3.5 h-3.5 transition-transform duration-200"></i>
           </button>
           <div data-nav-panel="admin" class="space-y-0.5">
-            {% if request.user.role != 'FINANCE_OFFICER' %}
-              <a href="{% url 'hostels:posters' %}" hx-boost="false" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="qr-code" class="w-4 h-4 text-slate-400"></i>QR Code Posters</a>
-            {% endif %}
-            {% if request.user.can_manage_system %}
-              <a href="{% url 'hostels:staff_rbac' %}"
-                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'staff_rbac' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
-                <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'staff_rbac' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
-                <span>Staff &amp; RBAC</span>
-              </a>
+            <a href="{% url 'hostels:staff_rbac' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'staff_rbac' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'staff_rbac' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>Staff &amp; RBAC</span>
+            </a>
+            {% if request.user.is_owner %}
               <a href="{% url 'hostels:import_excel' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>Import Excel (.xlsx)</a>
-              <a href="{% url 'hostels:settings' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>Hostel Settings</a>
-              <a href="/admin/" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="shield" class="w-4 h-4 text-slate-400"></i>Database Admin</a>
+              <a href="{% url 'payments:audit_log' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'audit_log' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'audit_log' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Audit Log</span>
+              </a>
+            {% endif %}
+            <a href="{% url 'hostels:settings' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>Hostel Settings</a>
+            {% if request.user.is_owner and request.user.is_staff %}
+              <a href="{% url 'admin:index' %}" hx-boost="false" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="shield" class="w-4 h-4 text-slate-400"></i>Database Admin</a>
             {% endif %}
           </div>
         </div>
@@ -310,11 +401,16 @@
         </button>
         <div data-nav-panel="public" class="space-y-0.5" hx-boost="false">
           <a href="{% url 'home' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"><i data-lucide="globe" class="w-4 h-4"></i>Public Website</a>
+          {% if request.user.role != 'FINANCE_OFFICER' and request.user.can_manage_tenants or request.user.role != 'FINANCE_OFFICER' and request.user.can_manage_comms %}
+            <a href="{% url 'hostels:posters' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"><i data-lucide="qr-code" class="w-4 h-4"></i>QR Code Posters</a>
+            <a href="{% url 'tenants:register' %}" target="_blank" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"><i data-lucide="user-plus" class="w-4 h-4"></i>Registration Form</a>
+            <a href="{% url 'tenants:portal' %}" target="_blank" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"><i data-lucide="wallet" class="w-4 h-4"></i>Tenant Portal</a>
+          {% endif %}
         </div>
       </div>
     </nav>
     <div class="p-4 border-t border-slate-800">
-      <form method="post" action="{% url 'logout' %}" onsubmit="if (window.caches) { caches.delete('hostelflow-pages-v2'); }">
+      <form method="post" action="{% url 'logout' %}" onsubmit="if (window.hfClearCachesOnLogout) hfClearCachesOnLogout();">
         {% csrf_token %}
         <button type="submit" class="w-full flex items-center justify-center gap-2 rounded-md bg-slate-800 hover:bg-slate-700 py-2 text-xs font-semibold text-slate-200">
           <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -325,17 +421,28 @@
   </aside>
 
   <!-- Main Workspace Column -->
-  <div id="workspace-shell" class="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip lg:pl-64 pb-20 lg:pb-8 transition-[padding] duration-200 print:pl-0 print:pb-0">
+  <div id="workspace-shell" class="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip md:pl-16 xl:pl-64 pb-20 md:pb-8 transition-[padding] duration-200 print:pl-0 print:pb-0">
     <!-- Unified Sticky Top Navigation Bar -->
-    <header class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 min-h-[4rem] pt-[env(safe-area-inset-top)] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 print:hidden">
-      <!-- Left: Sidebar Toggle + Active Page Title -->
+    <header id="app-top-bar" class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 min-h-[4rem] pt-[env(safe-area-inset-top)] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 print:hidden">
+      <!-- Left: Desktop Sidebar Toggle + Landscape Menu Button + Active Page Title -->
       <div class="flex items-center gap-3 min-w-0">
-        <button type="button" onclick="handleSidebarToggle()"
-                class="p-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
-                aria-label="Toggle navigation sidebar" title="Toggle sidebar">
+        <button id="landscape-menu-btn" type="button" onclick="toggleMobileDrawer(true)"
+                class="hidden p-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Open navigation menu" title="Menu">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
-        <span class="font-display font-bold text-base sm:text-lg text-teal-700 dark:text-teal-400 truncate">
+        <button type="button" onclick="handleSidebarToggle()"
+                class="hidden xl:inline-flex p-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+                aria-label="Toggle navigation sidebar" title="Collapse or expand sidebar">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <a href="{% url 'dashboard' %}" class="sm:hidden flex items-center gap-2 min-w-0">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white shrink-0">
+            <i data-lucide="building-2" class="w-4 h-4"></i>
+          </span>
+          <span class="font-display font-bold text-base text-slate-900 dark:text-white truncate">HostelFlow</span>
+        </a>
+        <span class="hidden sm:inline font-display font-bold text-base sm:text-lg text-teal-700 dark:text-teal-400 truncate">
           {% block topbar_title %}
             {% if request.resolver_match.url_name == 'dashboard' %}Dashboard
             {% elif request.resolver_match.app_name == 'tenants' and request.resolver_match.url_name == 'list' %}Debtors
@@ -363,8 +470,17 @@
         </span>
       </div>
 
-      <!-- Right: Notifications Bell, Theme Switcher (Light/Dark/System), User Profile Dropdown -->
+      <!-- Right: Quick Search, Notifications Bell, Theme Switcher, User Profile Dropdown -->
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Quick Search (Ctrl+K) -->
+        <button type="button" onclick="openQuickSearch()"
+                class="inline-flex items-center gap-2 h-9 px-2.5 sm:px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium transition-colors"
+                title="Quick search (Ctrl+K)" aria-label="Quick search">
+          <i data-lucide="search" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Search...</span>
+          <kbd class="hidden md:inline px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-500">Ctrl K</kbd>
+        </button>
+
         <!-- Notification Bell -->
         <div class="relative" id="topbar-notif-wrap">
           <button type="button" onclick="toggleTopbarDropdown('topbar-notif-menu')"
@@ -406,7 +522,9 @@
             </div>
             <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold">
               <a href="{% url 'hostels:announcements' %}" class="text-teal-700 dark:text-teal-400 hover:underline">Notice Board</a>
-              <a href="{% url 'tenants:maintenance_list' %}" class="text-slate-600 dark:text-slate-300 hover:underline">Maintenance</a>
+              {% if request.user.can_manage_tenants %}
+                <a href="{% url 'tenants:maintenance_list' %}" class="text-slate-600 dark:text-slate-300 hover:underline">Maintenance</a>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -455,6 +573,12 @@
             </div>
             <div class="py-1.5 text-xs font-medium">
               {% if request.user.can_manage_system %}
+                {% if request.user.is_owner %}
+                  <a href="{% url 'payments:audit_log' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i>
+                    <span>Audit Log</span>
+                  </a>
+                {% endif %}
                 <a href="{% url 'hostels:settings' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
                   <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
                   <span>Hostel Settings</span>
@@ -476,6 +600,27 @@
                 <i data-lucide="bell-ring" class="w-4 h-4 text-slate-400"></i>
                 <span data-push-label>Enable Push Alerts</span>
               </button>
+              <button type="button" onclick="toggleDataLite()" class="w-full flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-left">
+                <i data-lucide="gauge" class="w-4 h-4 text-slate-400"></i>
+                <span data-lite-label>Data-Lite: Off</span>
+              </button>
+              <button type="button" onclick="toggleDensityMode()" class="w-full flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-left">
+                <i data-lucide="rows-3" class="w-4 h-4 text-slate-400"></i>
+                <span data-density-label>Density: Comfortable</span>
+              </button>
+              {% if request.user.is_owner %}
+                <a href="{% url 'setup_wizard' %}" class="w-full flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="sparkles" class="w-4 h-4 text-slate-400"></i>
+                  <span>Setup Wizard</span>
+                </a>
+              {% endif %}
+              <form method="post" action="{% url 'signout_other_devices' %}">
+                {% csrf_token %}
+                <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-left">
+                  <i data-lucide="smartphone-nfc" class="w-4 h-4 text-slate-400"></i>
+                  <span>Sign Out Other Devices</span>
+                </button>
+              </form>
             </div>
             <div class="sm:hidden px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
               <span class="text-xs font-semibold text-slate-500">Theme</span>
@@ -486,7 +631,7 @@
               </div>
             </div>
             <div class="border-t border-slate-200 dark:border-slate-800 p-2">
-              <form method="post" action="{% url 'logout' %}" onsubmit="if (window.caches) { caches.delete('hostelflow-pages-v2'); }">
+              <form method="post" action="{% url 'logout' %}" onsubmit="if (window.hfClearCachesOnLogout) hfClearCachesOnLogout();">
                 {% csrf_token %}
                 <button type="submit" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
                   <i data-lucide="log-out" class="w-4 h-4"></i>
@@ -518,8 +663,8 @@
     </main>
   </div>
 
-  <!-- Mobile Fixed Bottom Navigation (PWA Safe-Area & Dark Mode Ready) -->
-  <nav hx-boost="true" class="lg:hidden fixed bottom-0 inset-x-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-30 pb-[env(safe-area-inset-bottom)] print:hidden">
+  <!-- Mobile Fixed Bottom Navigation (Phones < 768px; hides on scroll down and in landscape) -->
+  <nav id="mobile-bottom-nav" hx-boost="true" class="md:hidden fixed bottom-0 inset-x-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-30 pb-[env(safe-area-inset-bottom)] print:hidden">
     <div class="grid grid-cols-5 h-16 items-center text-[11px] font-semibold">
       <a href="{% url 'dashboard' %}"
          class="flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'dashboard' %}text-teal-700{% else %}text-slate-500{% endif %}">
@@ -529,15 +674,23 @@
       <a href="{% url 'tenants:list' %}"
          class="flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'list' and request.resolver_match.app_name == 'tenants' %}text-teal-700{% else %}text-slate-500{% endif %}">
         <i data-lucide="users" class="w-5 h-5"></i>
-        <span>Debtors</span>
+        <span>{% if request.user.can_manage_finance %}Debtors{% else %}Residents{% endif %}</span>
       </a>
-      <a href="{% url 'payments:create' %}"
-         class="flex flex-col items-center justify-center gap-1 text-teal-700 font-bold">
-        <span class="h-8 w-10 rounded-md bg-teal-700 text-white flex items-center justify-center">
-          <i data-lucide="plus" class="w-5 h-5"></i>
-        </span>
-        <span>Pay</span>
-      </a>
+      {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
+        <a href="{% url 'payments:create' %}"
+           class="flex flex-col items-center justify-center gap-1 text-teal-700 font-bold">
+          <span class="h-8 w-10 rounded-md bg-teal-700 text-white flex items-center justify-center">
+            <i data-lucide="plus" class="w-5 h-5"></i>
+          </span>
+          <span>Pay</span>
+        </a>
+      {% else %}
+        <a href="{% url 'hostels:rooms' %}"
+           class="flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'rooms' %}text-teal-700{% else %}text-slate-500{% endif %}">
+          <i data-lucide="door-open" class="w-5 h-5"></i>
+          <span>Rooms</span>
+        </a>
+      {% endif %}
       <a href="{% url 'notifications:messages' %}"
          class="relative flex flex-col items-center justify-center gap-1 {% if request.resolver_match.url_name == 'messages' %}text-teal-700 dark:text-teal-400{% else %}text-slate-500{% endif %}">
         <span class="relative">
@@ -553,6 +706,20 @@
       </button>
     </div>
   </nav>
+</div>
+
+<!-- Quick Search Command Modal (Ctrl+K) -->
+<div id="hf-quick-search-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-start justify-center pt-16 sm:pt-24 px-4 print:hidden" onclick="if (event.target === this) closeQuickSearch();">
+  <div class="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl overflow-hidden">
+    <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+      <i data-lucide="search" class="w-4 h-4 text-slate-400 shrink-0"></i>
+      <input id="hf-quick-search-input" type="search" oninput="handleQuickSearchInput(this.value)"
+             placeholder="Search tenant name, phone, room, or receipt..."
+             class="w-full bg-transparent border-0 text-sm text-slate-900 dark:text-slate-100 focus:outline-none">
+      <button type="button" onclick="closeQuickSearch()" class="text-xs font-semibold text-slate-500 hover:text-slate-900 px-2 py-1">Esc</button>
+    </div>
+    <div id="hf-quick-search-results" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto"></div>
+  </div>
 </div>
 
 <script>
@@ -594,6 +761,7 @@
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.dataset.themeMode = mode;
     syncThemeButtons(mode);
+    window.dispatchEvent(new CustomEvent('hf-theme-change', { detail: { isDark, mode } }));
   }
 
   function setThemeMode(mode) {
@@ -622,8 +790,77 @@
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAllTopbarDropdowns();
+    if (e.key === 'Escape') {
+      closeAllTopbarDropdowns();
+      closeQuickSearch();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openQuickSearch();
+    }
   });
+
+  function openQuickSearch() {
+    const modal = document.getElementById('hf-quick-search-modal');
+    const input = document.getElementById('hf-quick-search-input');
+    if (!modal || !input) return;
+    modal.classList.remove('hidden');
+    input.value = '';
+    const list = document.getElementById('hf-quick-search-results');
+    if (list) list.innerHTML = '<p class="px-4 py-6 text-center text-xs text-slate-500">Type at least 2 characters to search residents, rooms, or receipt numbers.</p>';
+    setTimeout(() => input.focus(), 30);
+  }
+
+  function closeQuickSearch() {
+    const modal = document.getElementById('hf-quick-search-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  let qsTimer = null;
+  function handleQuickSearchInput(val) {
+    clearTimeout(qsTimer);
+    const list = document.getElementById('hf-quick-search-results');
+    if (!list) return;
+    const q = (val || '').trim();
+    if (q.length < 2) {
+      list.innerHTML = '<p class="px-4 py-6 text-center text-xs text-slate-500">Type at least 2 characters to search residents, rooms, or receipt numbers.</p>';
+      return;
+    }
+    qsTimer = setTimeout(async () => {
+      try {
+        const resp = await fetch('/search/?q=' + encodeURIComponent(q), { credentials: 'same-origin' });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const items = data.results || [];
+        if (!items.length) {
+          list.innerHTML = '<p class="px-4 py-6 text-center text-xs text-slate-500">No matching residents or receipts found.</p>';
+          return;
+        }
+        list.innerHTML = '';
+        items.forEach((item) => {
+          const a = document.createElement('a');
+          a.href = item.url;
+          a.className = 'flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors';
+          const left = document.createElement('div');
+          left.className = 'min-w-0';
+          const title = document.createElement('p');
+          title.className = 'text-sm font-semibold text-slate-900 dark:text-slate-100 truncate';
+          title.textContent = item.title;
+          const sub = document.createElement('p');
+          sub.className = 'text-xs text-slate-500 truncate';
+          sub.textContent = item.subtitle;
+          left.appendChild(title);
+          left.appendChild(sub);
+          const badge = document.createElement('span');
+          badge.className = 'hf-badge bg-slate-100 text-slate-700 border-slate-200 shrink-0';
+          badge.textContent = item.type;
+          a.appendChild(left);
+          a.appendChild(badge);
+          list.appendChild(a);
+        });
+      } catch (e) {}
+    }, 180);
+  }
 
   function setNavGroupState(groupKey, isOpen) {
     document.querySelectorAll('[data-nav-panel="' + groupKey + '"]').forEach((panel) => {
@@ -647,13 +884,39 @@
       if (localStorage.getItem('hf-sidebar-collapsed') === '1') {
         document.body.classList.add('sidebar-collapsed');
       }
+      if (localStorage.getItem('hf-compact') === '1') {
+        document.documentElement.classList.add('hf-compact');
+        document.querySelectorAll('[data-density-label]').forEach((el) => { el.textContent = 'Density: Compact'; });
+      }
+      window.toggleDensityMode = function () {
+        const compact = !document.documentElement.classList.contains('hf-compact');
+        document.documentElement.classList.toggle('hf-compact', compact);
+        try { localStorage.setItem('hf-compact', compact ? '1' : '0'); } catch (e) {}
+        document.querySelectorAll('[data-density-label]').forEach((el) => {
+          el.textContent = compact ? 'Density: Compact' : 'Density: Comfortable';
+        });
+      };
+
+      // Hide mobile bottom nav when scrolling down, reveal when scrolling up
+      let lastScrollY = window.scrollY;
+      window.addEventListener('scroll', () => {
+        const nav = document.getElementById('mobile-bottom-nav');
+        if (!nav) return;
+        const currY = window.scrollY;
+        if (currY > 80 && currY > lastScrollY + 8) {
+          nav.classList.add('hf-nav-hidden');
+        } else if (currY < lastScrollY - 8 || currY <= 40) {
+          nav.classList.remove('hf-nav-hidden');
+        }
+        lastScrollY = currY;
+      }, { passive: true });
       const mode = localStorage.getItem('hf-theme') || 'system';
       applyThemeMode(mode);
       ['overview', 'comms', 'finance', 'admin', 'public'].forEach((key) => {
         const panel = document.querySelector('#desktop-sidebar [data-nav-panel="' + key + '"]');
         const hasActive = panel && panel.querySelector('.border-teal-500');
         const saved = localStorage.getItem('hf-nav-group:' + key);
-        const isOpen = hasActive ? true : (saved === null ? (key === 'overview' || key === 'comms') : saved === '1');
+        const isOpen = hasActive ? true : (saved === null ? (key === 'overview' || key === 'comms' || key === 'finance') : saved === '1');
         setNavGroupState(key, isOpen);
       });
     } catch (e) {}

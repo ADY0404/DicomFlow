@@ -1,0 +1,53 @@
+name: HostelFlow CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pip-audit
+
+      - name: Django system check
+        env:
+          DEBUG: "True"
+          SECRET_KEY: "ci-build-key"
+        run: python manage.py check
+
+      - name: Check for missing migrations
+        env:
+          DEBUG: "True"
+          SECRET_KEY: "ci-build-key"
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run full test suite
+        env:
+          DEBUG: "False"
+          SECRET_KEY: "ci-test-key"
+        run: python manage.py test --verbosity=2
+
+      - name: Verify collectstatic build
+        env:
+          DEBUG: "False"
+          SECRET_KEY: "ci-build-key"
+        run: python manage.py collectstatic --noinput
+
+      - name: Dependency security audit (pip-audit)
+        continue-on-error: true
+        run: pip-audit -r requirements.txt

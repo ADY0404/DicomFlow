@@ -1,0 +1,55 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Maker-Checker Approvals | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Maker-Checker Approvals</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Second-person approval required for voids, deposit refunds, and expenses above GH₵ {{ threshold|floatformat:2|intcomma }}</p>
+    </div>
+    <form method="get">
+      <select name="status" onchange="this.form.submit()" class="hf-input sm:w-52">
+        <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All Statuses</option>
+        {% for val, label in statuses %}
+          <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="space-y-3">
+    {% for r in requests %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="hf-badge bg-slate-100 text-slate-800 border-slate-200">{{ r.get_request_type_display }}</span>
+            <span class="font-display font-bold text-base text-slate-900 tabular-nums">GH₵ {{ r.amount|floatformat:2|intcomma }}</span>
+            <span class="hf-badge {% if r.status == 'APPROVED' %}bg-emerald-50 text-emerald-800 border-emerald-200{% elif r.status == 'REJECTED' %}bg-red-50 text-red-700 border-red-200{% else %}bg-amber-50 text-amber-800 border-amber-200{% endif %}">{{ r.get_status_display }}</span>
+          </div>
+          <p class="text-xs text-slate-600">{{ r.reason }}</p>
+          <p class="text-xs text-slate-500">Requested by {{ r.requested_by.full_name }} on {{ r.created_at|date:"d M Y, H:i" }}{% if r.reviewed_by %} · Reviewed by {{ r.reviewed_by.full_name }}{% endif %}</p>
+        </div>
+        {% if r.status == 'PENDING' and r.requested_by_id != request.user.pk %}
+          <div class="flex gap-2 shrink-0">
+            <form method="post" action="{% url 'payments:review_approval' r.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="approve">
+              <button type="submit" class="hf-btn-primary h-9 px-3 text-xs">Approve</button>
+            </form>
+            <form method="post" action="{% url 'payments:review_approval' r.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="reject">
+              <button type="submit" class="hf-btn-secondary h-9 px-3 text-xs">Reject</button>
+            </form>
+          </div>
+        {% elif r.status == 'PENDING' %}
+          <span class="text-xs text-slate-500 italic">Awaiting another staff member</span>
+        {% endif %}
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No approval requests in this queue.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

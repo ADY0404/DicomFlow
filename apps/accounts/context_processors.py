@@ -57,11 +57,14 @@ def topbar_notifications(request):
         }
         cache.set(staff_key, staff_counts, 10)
 
-    unconfirmed_registrations = staff_counts["unconfirmed_registrations"]
-    pending_portal_payments = staff_counts["pending_portal_payments"]
-    open_maintenance = staff_counts["open_maintenance"]
-    pending_renewals = staff_counts["pending_renewals"]
-    unset_leases = staff_counts["unset_leases"]
+    can_tenants = bool(getattr(user, "can_manage_tenants", False))
+    can_finance = bool(getattr(user, "can_manage_finance", False))
+
+    unconfirmed_registrations = staff_counts["unconfirmed_registrations"] if can_tenants else 0
+    pending_portal_payments = staff_counts["pending_portal_payments"] if can_finance else 0
+    open_maintenance = staff_counts["open_maintenance"] if can_tenants else 0
+    pending_renewals = staff_counts["pending_renewals"] if can_tenants else 0
+    unset_leases = staff_counts["unset_leases"] if can_tenants else 0
     reassigned_tasks = (
         staff_counts["reassigned_tasks"]
         if (user.can_manage_comms and user.role != "FINANCE_OFFICER")

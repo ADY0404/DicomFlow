@@ -1,69 +1,49 @@
-import hashlib
 from django.core.cache import cache
-from django.contrib.messages import get_messages
+from django.shortcuts import redirect
+from django.urls import reverse
 
-
-CACHEABLE_PREFIXES = (
-    "/dashboard/",
-    "/tenants/",
-    "/tenant-accounts/",
-    "/rooms/",
-    "/payments/",
-    "/expenses/",
-    "/reports/",
-    "/announcements/",
-    "/maintenance/",
-    "/renewals/",
-    "/activity/",
-    "/settings/",
+CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https:; "
+    "connect-src 'self' https://api.paystack.co; "
+    "frame-ancestors 'self';"
 )
 
 
 class FastPageCacheMiddleware:
     """
-    Ultra-fast short-TTL (12s) per-user GET cache for warm views,
-    instantly invalidated on any POST/PUT/DELETE mutation.
-    Skips caching during tests or when flash messages are present.
+    Security-hardened response header, forced password-change enforcement, & alert-cache invalidation.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        from django.conf import settings
+        user = getattr(request, "user", None)
+        if (
+            user
+            and user.is_authenticated
+            and getattr(user, "must_change_password", False)
+            and not request.path.startswith("/account/change-password/")
+            and not request.path.startswith("/logout/")
+            and not request.path.startswith("/static/")
+            and not request.path.startswith("/health/")
+        ):
+            return redirect(reverse("change_password"))
 
-        if getattr(settings, "IS_TEST_CMD", False):
-            return self.get_response(request)
+        response = self.get_response(request)
 
         if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            response = self.get_response(request)
-            cache.clear()
-            return response
+            cache.delete("hf:staff_alerts:v1")
 
-        if (
-            request.method == "GET"
-            and getattr(request, "user", None)
-            and request.user.is_authenticated
-            and any(request.path.startswith(p) for p in CACHEABLE_PREFIXES)
-            and not request.path.startswith("/payments/paystack/")
-            and not request.path.startswith("/exports/")
-        ):
-            # Don't serve cached HTML if there are pending flash messages to display
-            storage = get_messages(request)
-            has_msgs = bool(len(storage))
-            storage.used = False
+        content_type = response.get("Content-Type", "")
+        if "text/html" in content_type:
+            if "Content-Security-Policy" not in response:
+                response["Content-Security-Policy"] = CSP_POLICY
+            if user and user.is_authenticated and "Cache-Control" not in response:
+                response["Cache-Control"] = "private, no-store"
 
-            if not has_msgs:
-                hx_flag = "1" if (request.headers.get("HX-Request") and not request.headers.get("HX-Boosted")) else "0"
-                raw_key = f"{request.user.pk}:{request.user.role}:{hx_flag}:{request.get_full_path()}"
-                cache_key = "hf:page:" + hashlib.md5(raw_key.encode("utf-8")).hexdigest()
-                cached = cache.get(cache_key)
-                if cached is not None:
-                    return cached
-
-                response = self.get_response(request)
-                if response.status_code == 200 and not response.streaming:
-                    cache.set(cache_key, response, 12)
-                return response
-
-        return self.get_response(request)
+        return response

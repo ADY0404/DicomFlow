@@ -9,35 +9,76 @@
       <p class="text-xs text-slate-500 mt-0.5">Chronological record of all rent payments across hostels</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      <a href="{% url 'payments:bulk_create' %}" class="hf-btn-secondary">
+      <a href="{% url 'payments:bulk_create' %}" class="hf-btn-secondary min-h-[44px] sm:min-h-0">
         <i data-lucide="layers" class="w-4 h-4"></i>
-        <span>Bulk Record</span>
+        <span>Bulk Entry</span>
       </a>
-      <a href="{% url 'payments:create' %}" class="hf-btn-primary">
+      <a href="{% url 'payments:create' %}" class="hf-btn-primary min-h-[44px] sm:min-h-0">
         <i data-lucide="plus" class="w-4 h-4"></i>
         <span>Record Payment</span>
       </a>
     </div>
   </div>
 
-  <!-- Filter Bar -->
-  <form method="get" class="hf-card p-4 flex flex-wrap items-center gap-3">
-    <select name="hostel" onchange="this.form.submit()" class="hf-input sm:w-52">
-      <option value="">All Hostels</option>
-      {% for h in hostels %}
-        <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
-      {% endfor %}
-    </select>
-    <select name="method" onchange="this.form.submit()" class="hf-input sm:w-52">
-      <option value="">All Methods</option>
-      {% for val, label in methods %}
-        <option value="{{ val }}" {% if selected_method == val %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-  </form>
+  <!-- Collapsible Filter & Search Bar -->
+  <details class="hf-card hf-mobile-collapse p-3.5 sm:p-4" {% if query or selected_hostel_id or selected_method %}open{% endif %}>
+    <summary class="sm:hidden cursor-pointer text-xs font-bold text-slate-700 flex items-center justify-between min-h-[36px]">
+      <span>Search &amp; Filters{% if query or selected_hostel_id or selected_method %} (Active){% endif %}</span>
+      <span class="text-teal-700">Toggle</span>
+    </summary>
+    <form method="get" class="mt-3 sm:mt-0 flex flex-wrap items-center gap-3">
+      <input type="search" name="q" value="{{ query }}" placeholder="Search receipt, tenant, room, or ref..." class="hf-input sm:flex-1 sm:min-w-[220px]">
+      <select name="hostel" onchange="this.form.submit()" class="hf-input sm:w-48">
+        <option value="">All Hostels</option>
+        {% for h in hostels %}
+          <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
+        {% endfor %}
+      </select>
+      <select name="method" onchange="this.form.submit()" class="hf-input sm:w-44">
+        <option value="">All Methods</option>
+        {% for val, label in methods %}
+          <option value="{{ val }}" {% if selected_method == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="hf-btn-secondary">Search</button>
+    </form>
+  </details>
 
-  <!-- Structured Financial Ledger Table -->
-  <div class="hf-card overflow-hidden">
+  <!-- Mobile Card Layout (< 640px) -->
+  <div class="sm:hidden space-y-2.5">
+    {% for p in payments %}
+      <article class="hf-card p-4 space-y-2.5 tabular-nums {% if p.is_voided %}opacity-60{% endif %}">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <a href="{% url 'tenants:detail' p.tenancy.pk %}" class="font-semibold text-sm text-slate-900 hover:text-teal-700 block truncate">
+              {{ p.tenancy.full_name }}
+            </a>
+            <p class="text-xs text-slate-500">{{ p.tenancy.room.hostel.name }} · Rm {{ p.tenancy.room.room_number }}</p>
+          </div>
+          <p class="font-display font-bold text-base shrink-0 {% if p.is_voided %}line-through text-slate-400{% else %}text-emerald-700{% endif %}">
+            GH₵ {{ p.amount|floatformat:2|intcomma }}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <div class="text-slate-600">
+            <span class="font-mono font-semibold">{{ p.receipt_number }}</span>
+            {% if p.is_voided %}
+              <span class="ml-1 px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-xs font-bold">VOID</span>
+            {% endif %}
+            <span class="block text-slate-500">{{ p.payment_date|date:"d M Y" }} · {{ p.get_method_display }}</span>
+          </div>
+          <a href="{% url 'payments:receipt' p.pk %}" class="hf-btn-secondary min-h-[44px] px-3.5 text-xs">
+            Receipt
+          </a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No payments recorded yet.</div>
+    {% endfor %}
+  </div>
+
+  <!-- Structured Financial Ledger Table (Tablet & Desktop >= 640px) -->
+  <div class="hidden sm:block hf-card overflow-hidden">
     <div class="overflow-x-auto">
       <table class="w-full text-sm text-left">
         <thead>
@@ -45,8 +86,8 @@
             <th class="hf-table-th">Receipt No.</th>
             <th class="hf-table-th">Date</th>
             <th class="hf-table-th">Tenant &amp; Room</th>
-            <th class="hf-table-th">Method</th>
-            <th class="hf-table-th">Received By</th>
+            <th class="hf-table-th hidden xl:table-cell">Method</th>
+            <th class="hf-table-th hidden xl:table-cell">Received By</th>
             <th class="hf-table-th text-right">Amount</th>
             <th class="hf-table-th text-right">Action</th>
           </tr>
@@ -57,7 +98,7 @@
               <td class="py-3.5 px-4 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">
                 {{ p.receipt_number }}
                 {% if p.is_voided %}
-                  <span class="ml-1 px-1.5 py-0.5 rounded-md bg-red-100 text-red-800 text-[10px] font-sans font-bold">VOID</span>
+                  <span class="ml-1 px-1.5 py-0.5 rounded-md bg-red-100 text-red-800 text-xs font-sans font-bold">VOID</span>
                 {% endif %}
               </td>
               <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">{{ p.payment_date|date:"d M Y" }}</td>
@@ -67,13 +108,13 @@
                 </a>
                 <p class="text-xs text-slate-500">{{ p.tenancy.room.hostel.name }} · Rm {{ p.tenancy.room.room_number }}</p>
               </td>
-              <td class="py-3.5 px-4 text-xs font-medium text-slate-700 whitespace-nowrap">{{ p.get_method_display }}</td>
-              <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">{{ p.received_by.full_name }}</td>
+              <td class="py-3.5 px-4 text-xs font-medium text-slate-700 whitespace-nowrap hidden xl:table-cell">{{ p.get_method_display }}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap hidden xl:table-cell">{{ p.received_by.full_name }}</td>
               <td class="py-3.5 px-4 text-right font-bold whitespace-nowrap {% if p.is_voided %}line-through text-slate-400{% else %}text-emerald-700{% endif %}">
                 GH₵ {{ p.amount|floatformat:2|intcomma }}
               </td>
               <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                <a href="{% url 'payments:receipt' p.pk %}" class="text-xs font-semibold text-teal-700 hover:underline">Receipt</a>
+                <a href="{% url 'payments:receipt' p.pk %}" class="inline-flex items-center py-1.5 px-2.5 rounded-md text-xs font-semibold text-teal-700 hover:bg-teal-50">Receipt</a>
               </td>
             </tr>
           {% empty %}
@@ -85,5 +126,19 @@
       </table>
     </div>
   </div>
+
+  {% if page_obj.has_other_pages %}
+    <div class="flex items-center justify-between text-xs pt-1">
+      <span class="text-slate-500">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      <div class="flex gap-2">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}{% if selected_hostel_id %}&hostel={{ selected_hostel_id }}{% endif %}{% if selected_method %}&method={{ selected_method }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}" class="hf-btn-secondary h-9 px-3 text-xs">Previous</a>
+        {% endif %}
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}{% if selected_hostel_id %}&hostel={{ selected_hostel_id }}{% endif %}{% if selected_method %}&method={{ selected_method }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}" class="hf-btn-secondary h-9 px-3 text-xs">Next</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
 </div>
 {% endblock %}

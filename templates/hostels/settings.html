@@ -20,102 +20,162 @@
     </div>
   </div>
 
-  <!-- Quick Access Card Buttons -->
-  <div class="hf-card p-3 flex flex-wrap gap-2">
-    <button type="button" id="sec-btn-all" onclick="showSettingsSection('all')"
-            class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
-      <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
-      <span>All Sections</span>
-    </button>
-    <button type="button" id="sec-btn-hostels" onclick="showSettingsSection('hostels')"
-            class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
-      <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
-      <span>Hostels</span>
-    </button>
-    <button type="button" id="sec-btn-bulk-rooms" onclick="showSettingsSection('bulk-rooms')"
-            class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
-      <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-      <span>Bulk Add Rooms</span>
-    </button>
-    <button type="button" id="sec-btn-single-room" onclick="showSettingsSection('single-room')"
-            class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
-      <i data-lucide="door-open" class="w-3.5 h-3.5"></i>
-      <span>Single Room</span>
-    </button>
-  </div>
-
-  <!-- 1. Hostels Management -->
-  <section id="sec-card-hostels" class="settings-section-card hf-card p-5 space-y-4">
-    <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-      <i data-lucide="building-2" class="w-4 h-4 text-teal-700"></i>
-      <h2 class="font-display font-bold text-slate-900 text-base">1. Hostels</h2>
+  {% if request.user.is_owner %}
+    <!-- Quick Access Card Buttons -->
+    <div class="hf-card p-3 flex flex-wrap gap-2">
+      <button type="button" id="sec-btn-all" onclick="showSettingsSection('all')"
+              class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
+        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+        <span>All Sections</span>
+      </button>
+      <button type="button" id="sec-btn-hostels" onclick="showSettingsSection('hostels')"
+              class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
+        <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+        <span>Hostels</span>
+      </button>
+      <button type="button" id="sec-btn-bulk-rooms" onclick="showSettingsSection('bulk-rooms')"
+              class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
+        <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+        <span>Bulk Add Rooms</span>
+      </button>
+      <button type="button" id="sec-btn-single-room" onclick="showSettingsSection('single-room')"
+              class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
+        <i data-lucide="door-open" class="w-3.5 h-3.5"></i>
+        <span>Single Room</span>
+      </button>
     </div>
 
-    <div class="space-y-3">
-      {% for h in hostels %}
-        <form method="post" action="{% url 'hostels:save_hostel' %}"
-              class="border border-slate-200 rounded-md p-3.5 grid sm:grid-cols-12 gap-3 items-center bg-slate-50/40">
-          {% csrf_token %}
-          <input type="hidden" name="hostel_id" value="{{ h.id }}">
-          <div class="sm:col-span-3">
-            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Hostel Name</label>
-            <input type="text" name="name" value="{{ h.name }}" required class="hf-input">
-          </div>
-          <div class="sm:col-span-2">
-            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Default Deposit (GH₵)</label>
-            <input type="number" step="0.01" min="0" name="default_deposit" value="{{ h.default_deposit }}" class="hf-input tabular-nums">
-          </div>
-          <label class="sm:col-span-3 flex items-center gap-2 text-xs font-medium text-slate-700 sm:pt-5">
-            <input type="checkbox" name="has_multiple_floors" {% if h.has_multiple_floors %}checked{% endif %} class="accent-teal-700">
-            <span>Ground and First Floor</span>
-          </label>
-          <label class="sm:col-span-2 flex items-center gap-2 text-xs font-medium text-slate-700 sm:pt-5">
-            <input type="checkbox" name="enable_deposits" {% if h.enable_deposits %}checked{% endif %} class="accent-teal-700">
-            <span>Deposits On</span>
-          </label>
-          <div class="sm:col-span-2 sm:pt-5">
-            <button type="submit" class="hf-btn-dark w-full">Save</button>
-          </div>
-        </form>
-      {% endfor %}
-    </div>
-
-    <form method="post" action="{% url 'hostels:save_hostel' %}"
-          class="pt-4 border-t border-slate-100 grid sm:grid-cols-12 gap-3 items-end">
-      {% csrf_token %}
-      <div class="sm:col-span-4">
-        <label class="hf-label">Add New Hostel</label>
-        <input type="text" name="name" placeholder="e.g., Executive Annex" required class="hf-input">
+    <!-- 1. Hostels Management -->
+    <section id="sec-card-hostels" class="settings-section-card hf-card p-5 space-y-4">
+      <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+        <i data-lucide="building-2" class="w-4 h-4 text-teal-700"></i>
+        <h2 class="font-display font-bold text-slate-900 text-base">1. Hostels</h2>
       </div>
-      <label class="sm:col-span-3 flex items-center gap-2 text-xs font-medium text-slate-700 h-10">
-        <input type="checkbox" name="has_multiple_floors" class="accent-teal-700">
-        <span>Ground and First Floor</span>
-      </label>
-      <label class="sm:col-span-3 flex items-center gap-2 text-xs font-medium text-slate-700 h-10">
-        <input type="checkbox" name="enable_deposits" checked class="accent-teal-700">
-        <span>Enable Deposits</span>
-      </label>
-      <div class="sm:col-span-2">
-        <button type="submit" class="hf-btn-primary w-full">Add Hostel</button>
-      </div>
-    </form>
-  </section>
 
-  <!-- 2. Bulk Add Rooms -->
-  <section id="sec-card-bulk-rooms" class="settings-section-card hf-card p-5 space-y-4">
-    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-      <div class="flex items-center gap-2">
-        <i data-lucide="layers" class="w-4 h-4 text-teal-700"></i>
-        <h2 class="font-display font-bold text-slate-900 text-base">2. Bulk Add Rooms</h2>
+      <div class="space-y-3">
+        {% for h in hostels %}
+          <form method="post" action="{% url 'hostels:save_hostel' %}"
+                class="border border-slate-200 rounded-md p-3.5 grid sm:grid-cols-12 gap-3 items-center bg-slate-50/40">
+            {% csrf_token %}
+            <input type="hidden" name="hostel_id" value="{{ h.id }}">
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Hostel Name</label>
+              <input type="text" name="name" value="{{ h.name }}" required class="hf-input">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Default Deposit (GH₵)</label>
+              <input type="number" step="0.01" min="0" name="default_deposit" value="{{ h.default_deposit }}" class="hf-input tabular-nums">
+            </div>
+            <label class="sm:col-span-3 flex items-center gap-2 text-xs font-medium text-slate-700 sm:pt-5">
+              <input type="checkbox" name="has_multiple_floors" {% if h.has_multiple_floors %}checked{% endif %} class="accent-teal-700">
+              <span>Ground and First Floor</span>
+            </label>
+            <label class="sm:col-span-2 flex items-center gap-2 text-xs font-medium text-slate-700 sm:pt-5">
+              <input type="checkbox" name="enable_deposits" {% if h.enable_deposits %}checked{% endif %} class="accent-teal-700">
+              <span>Deposits On</span>
+            </label>
+            <div class="sm:col-span-2 sm:pt-5">
+              <button type="submit" class="hf-btn-dark w-full">Save</button>
+            </div>
+          </form>
+        {% endfor %}
       </div>
-      <span class="text-xs text-slate-500">Create up to 200 rooms in one step</span>
-    </div>
 
-    <form method="post" action="{% url 'hostels:bulk_create_rooms' %}" class="space-y-4">
-      {% csrf_token %}
-      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <form method="post" action="{% url 'hostels:save_hostel' %}"
+            class="pt-4 border-t border-slate-100 grid sm:grid-cols-12 gap-3 items-end">
+        {% csrf_token %}
+        <div class="sm:col-span-4">
+          <label class="hf-label">Add New Hostel</label>
+          <input type="text" name="name" placeholder="e.g., Executive Annex" required class="hf-input">
+        </div>
+        <label class="sm:col-span-3 flex items-center gap-2 text-xs font-medium text-slate-700 h-10">
+          <input type="checkbox" name="has_multiple_floors" class="accent-teal-700">
+          <span>Ground and First Floor</span>
+        </label>
+        <label class="sm:col-span-3 flex items-center gap-2 text-xs font-medium text-slate-700 h-10">
+          <input type="checkbox" name="enable_deposits" checked class="accent-teal-700">
+          <span>Enable Deposits</span>
+        </label>
+        <div class="sm:col-span-2">
+          <button type="submit" class="hf-btn-primary w-full">Add Hostel</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 2. Bulk Add Rooms -->
+    <section id="sec-card-bulk-rooms" class="settings-section-card hf-card p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="layers" class="w-4 h-4 text-teal-700"></i>
+          <h2 class="font-display font-bold text-slate-900 text-base">2. Bulk Add Rooms</h2>
+        </div>
+        <span class="text-xs text-slate-500">Create up to 200 rooms in one step</span>
+      </div>
+
+      <form method="post" action="{% url 'hostels:bulk_create_rooms' %}" class="space-y-4">
+        {% csrf_token %}
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="hf-label">Hostel *</label>
+            <select name="hostel" required class="hf-input">
+              {% for h in hostels %}
+                <option value="{{ h.id }}">{{ h.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="hf-label">Floor (Multi-Floor Only)</label>
+            <select name="floor" class="hf-input">
+              <option value="">None / Single Level</option>
+              {% for val, label in floors %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="hf-label">Capacity per Room *</label>
+            <input type="number" name="capacity" value="2" min="1" required class="hf-input tabular-nums">
+          </div>
+          <div>
+            <label class="hf-label">Rent per Person (GH₵) *</label>
+            <input type="number" step="0.01" min="0" name="rent_per_person" placeholder="2400.00" required class="hf-input tabular-nums">
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end pt-3 border-t border-slate-100">
+          <div class="lg:col-span-2">
+            <label class="hf-label">Prefix</label>
+            <input type="text" name="prefix" placeholder="e.g., G or F" class="hf-input">
+          </div>
+          <div class="lg:col-span-2">
+            <label class="hf-label">Start No.</label>
+            <input type="number" name="start_number" value="1" min="1" class="hf-input tabular-nums">
+          </div>
+          <div class="lg:col-span-2">
+            <label class="hf-label">End No.</label>
+            <input type="number" name="end_number" value="10" min="1" class="hf-input tabular-nums">
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="hf-label">Or Comma-Separated List</label>
+            <input type="text" name="room_numbers_csv" placeholder="e.g., G1, G2, G3, G4" class="hf-input">
+          </div>
+          <div class="sm:col-span-2 lg:col-span-2">
+            <button type="submit" class="hf-btn-primary w-full">Create Rooms</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- 3. Add Single Room -->
+    <section id="sec-card-single-room" class="settings-section-card hf-card p-5 space-y-4">
+      <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+        <i data-lucide="door-open" class="w-4 h-4 text-teal-700"></i>
+        <h2 class="font-display font-bold text-slate-900 text-base">3. Add Single Room</h2>
+      </div>
+      <form method="post" action="{% url 'hostels:create_room' %}" class="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        {% csrf_token %}
         <div>
-          <label class="hf-label">Hostel *</label>
+          <label class="hf-label">Hostel</label>
           <select name="hostel" required class="hf-input">
             {% for h in hostels %}
               <option value="{{ h.id }}">{{ h.name }}</option>
@@ -123,90 +183,50 @@
           </select>
         </div>
         <div>
-          <label class="hf-label">Floor (Multi-Floor Only)</label>
+          <label class="hf-label">Floor</label>
           <select name="floor" class="hf-input">
-            <option value="">None / Single Level</option>
+            <option value="">None / Single</option>
             {% for val, label in floors %}
               <option value="{{ val }}">{{ label }}</option>
             {% endfor %}
           </select>
         </div>
         <div>
-          <label class="hf-label">Capacity per Room *</label>
+          <label class="hf-label">Room No.</label>
+          <input type="text" name="room_number" placeholder="e.g., G11" required class="hf-input">
+        </div>
+        <div>
+          <label class="hf-label">Capacity</label>
           <input type="number" name="capacity" value="2" min="1" required class="hf-input tabular-nums">
         </div>
         <div>
-          <label class="hf-label">Rent per Person (GH₵) *</label>
-          <input type="number" step="0.01" min="0" name="rent_per_person" placeholder="2400.00" required class="hf-input tabular-nums">
+          <label class="hf-label">Rent (GH₵)</label>
+          <input type="number" step="0.01" name="rent_per_person" placeholder="2400" required class="hf-input tabular-nums">
         </div>
-      </div>
-
-      <div class="grid sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end pt-3 border-t border-slate-100">
-        <div class="lg:col-span-2">
-          <label class="hf-label">Prefix</label>
-          <input type="text" name="prefix" placeholder="e.g., G or F" class="hf-input">
+        <div>
+          <button type="submit" class="hf-btn-dark w-full">Add Room</button>
         </div>
-        <div class="lg:col-span-2">
-          <label class="hf-label">Start No.</label>
-          <input type="number" name="start_number" value="1" min="1" class="hf-input tabular-nums">
-        </div>
-        <div class="lg:col-span-2">
-          <label class="hf-label">End No.</label>
-          <input type="number" name="end_number" value="10" min="1" class="hf-input tabular-nums">
-        </div>
-        <div class="sm:col-span-2 lg:col-span-4">
-          <label class="hf-label">Or Comma-Separated List</label>
-          <input type="text" name="room_numbers_csv" placeholder="e.g., G1, G2, G3, G4" class="hf-input">
-        </div>
-        <div class="sm:col-span-2 lg:col-span-2">
-          <button type="submit" class="hf-btn-primary w-full">Create Rooms</button>
-        </div>
+      </form>
+    </section>
+  {% else %}
+    <section class="hf-card p-5 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h2 class="font-display font-bold text-slate-900 text-base">Configured Hostels (Read-Only)</h2>
+        <span class="hf-badge bg-slate-100 text-slate-600 border-slate-200">Owner Required to Edit</span>
       </div>
-    </form>
-  </section>
-
-  <!-- 3. Add Single Room -->
-  <section id="sec-card-single-room" class="settings-section-card hf-card p-5 space-y-4">
-    <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-      <i data-lucide="door-open" class="w-4 h-4 text-teal-700"></i>
-      <h2 class="font-display font-bold text-slate-900 text-base">3. Add Single Room</h2>
-    </div>
-    <form method="post" action="{% url 'hostels:create_room' %}" class="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-      {% csrf_token %}
-      <div>
-        <label class="hf-label">Hostel</label>
-        <select name="hostel" required class="hf-input">
-          {% for h in hostels %}
-            <option value="{{ h.id }}">{{ h.name }}</option>
-          {% endfor %}
-        </select>
+      <div class="divide-y divide-slate-100 text-sm">
+        {% for h in hostels %}
+          <div class="py-2.5 flex items-center justify-between gap-2">
+            <span class="font-semibold text-slate-900">{{ h.name }}</span>
+            <span class="text-xs text-slate-500 tabular-nums">
+              Default Deposit: GH₵ {{ h.default_deposit|floatformat:2|intcomma }}
+              · {% if h.has_multiple_floors %}Multi-Floor{% else %}Single Level{% endif %}
+            </span>
+          </div>
+        {% endfor %}
       </div>
-      <div>
-        <label class="hf-label">Floor</label>
-        <select name="floor" class="hf-input">
-          <option value="">None / Single</option>
-          {% for val, label in floors %}
-            <option value="{{ val }}">{{ label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="hf-label">Room No.</label>
-        <input type="text" name="room_number" placeholder="e.g., G11" required class="hf-input">
-      </div>
-      <div>
-        <label class="hf-label">Capacity</label>
-        <input type="number" name="capacity" value="2" min="1" required class="hf-input tabular-nums">
-      </div>
-      <div>
-        <label class="hf-label">Rent (GH₵)</label>
-        <input type="number" step="0.01" name="rent_per_person" placeholder="2400" required class="hf-input tabular-nums">
-      </div>
-      <div>
-        <button type="submit" class="hf-btn-dark w-full">Add Room</button>
-      </div>
-    </form>
-  </section>
+    </section>
+  {% endif %}
 </div>
 
 <script>

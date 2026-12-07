@@ -67,7 +67,14 @@ def _notify_registration(tenancy: Tenancy):
         )
 
 
+def _client_ip(request) -> str:
+    xff = (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
+    return xff or request.META.get("REMOTE_ADDR", "unknown")
+
+
 def register_view(request):
+    from django.core.cache import cache
+
     hostels = Hostel.objects.filter(is_active=True)
     selected_hostel = None
     selected_floor = ""
@@ -75,6 +82,9 @@ def register_view(request):
     rooms = Room.objects.none()
 
     if request.method == "POST":
+        ip = _client_ip(request)
+        rate_key = f"hf:reg_rate:{ip}"
+        attempts = cache.get(rate_key, 0)
         form = TenantRegistrationForm(request.POST, request.FILES)
         hostel_id = request.POST.get("hostel")
         selected_floor = request.POST.get("floor", "")
@@ -86,7 +96,26 @@ def register_view(request):
                 if selected_hostel.has_multiple_floors and selected_floor:
                     rooms = rooms.filter(floor=selected_floor)
 
+        if attempts >= 5:
+            form.add_error(None, "Too many registration attempts from your network. Please wait 10 minutes and try again.")
+            return render(
+                request,
+                "tenants/register.html",
+                {
+                    "form": form,
+                    "hostels": hostels,
+                    "selected_hostel": selected_hostel,
+                    "selected_floor": selected_floor,
+                    "selected_room_id": selected_room_id,
+                    "floors": Room.Floor.choices,
+                    "rooms": rooms,
+                    "id_types": Tenancy.IDType.choices,
+                },
+                status=429,
+            )
+
         if form.is_valid():
+            cache.set(rate_key, attempts + 1, 600)
             room = form.cleaned_data["room"]
             tenancy = Tenancy.objects.create(
                 room=room,
@@ -182,8 +211,9 @@ def tenant_list_view(request):
     status_filter = request.GET.get("filter", "all")
     hostel_id = request.GET.get("hostel", "")
     query = request.GET.get("q", "").strip()
+    allowed_hostels = request.user.accessible_hostels()
 
-    qs = Tenancy.objects.select_related("room", "room__hostel").with_financials()
+    qs = Tenancy.objects.filter(room__hostel__in=allowed_hostels).select_related("room", "room__hostel").with_financials()
 
     if status_filter == "archived":
         qs = qs.filter(status=Tenancy.Status.ARCHIVED)
@@ -210,11 +240,15 @@ def tenant_list_view(request):
     elif status_filter == "completed":
         qs = qs.filter(balance__lte=0)
 
-    tenancies = [_decorate_tenancy(t, today) for t in qs]
+    from django.core.paginator import Paginator
+
+    page_obj = Paginator(qs, 30).get_page(request.GET.get("page"))
+    tenancies = [_decorate_tenancy(t, today) for t in page_obj.object_list]
 
     context = {
         "tenancies": tenancies,
-        "hostels": Hostel.objects.filter(is_active=True),
+        "page_obj": page_obj,
+        "hostels": allowed_hostels,
         "status_filter": status_filter,
         "selected_hostel_id": hostel_id,
         "query": query,
@@ -233,6 +267,8 @@ def tenant_detail_view(request, pk):
         Tenancy.objects.select_related("room", "room__hostel").with_financials(),
         pk=pk,
     )
+    if not request.user.can_access_hostel(tenancy.room.hostel_id):
+        return HttpResponseForbidden("You do not have access to this hostel's residents.")
     tenancy = _decorate_tenancy(tenancy, today)
     payments = tenancy.payments.select_related("received_by").all()
     deposits = tenancy.deposit_transactions.select_related("recorded_by").all()
@@ -268,6 +304,17 @@ def tenant_detail_view(request, pk):
 @require_POST
 def confirm_registration_view(request, pk):
     tenancy = get_object_or_404(Tenancy.objects.select_related("room", "room__hostel"), pk=pk)
+    if not request.user.can_access_hostel(tenancy.room.hostel_id):
+        return HttpResponseForbidden("You do not have access to this hostel's residents.")
+    if not tenancy.is_confirmed:
+        room_occ = Room.objects.with_occupancy().get(pk=tenancy.room_id)
+        if room_occ.vacancies <= 0:
+            messages.error(
+                request,
+                f"Room {room_occ.room_number} is already at full capacity ({room_occ.active_occupants}/{room_occ.capacity}). "
+                f"Transfer or increase room capacity before confirming.",
+            )
+            return redirect("tenants:detail", pk=pk)
     submitted_email = (request.POST.get("email") or tenancy.email or "").strip().lower()
     if not submitted_email:
         messages.error(request, "Please enter a valid email address before confirming registration.")
@@ -421,6 +468,14 @@ def transfer_room_view(request, pk):
 
     if new_room.pk == tenancy.room_id:
         messages.warning(request, "Tenant is already in that room.")
+        return redirect("tenants:detail", pk=pk)
+
+    dest_occ = Room.objects.with_occupancy().get(pk=new_room.pk)
+    if dest_occ.vacancies <= 0:
+        messages.error(
+            request,
+            f"Room {new_room.room_number} is already at full capacity ({dest_occ.active_occupants}/{dest_occ.capacity}).",
+        )
         return redirect("tenants:detail", pk=pk)
 
     if Tenancy.objects.filter(
@@ -920,8 +975,9 @@ def tenant_portal_view(request):
 def renewals_queue_view(request):
     if getattr(request.user, "is_tenant", False):
         return redirect("tenants:portal")
+    allowed_hostels = request.user.accessible_hostels()
     decisions = list(
-        RenewalDecision.objects.select_related(
+        RenewalDecision.objects.filter(tenancy__room__hostel__in=allowed_hostels).select_related(
             "tenancy",
             "tenancy__room",
             "tenancy__room__hostel",
@@ -1041,8 +1097,9 @@ def maintenance_list_view(request):
     status_filter = request.GET.get("status", "all")
     priority_filter = request.GET.get("priority", "all")
     hostel_id = request.GET.get("hostel", "")
+    allowed_hostels = request.user.accessible_hostels()
 
-    qs = MaintenanceRequest.objects.select_related(
+    qs = MaintenanceRequest.objects.filter(tenancy__room__hostel__in=allowed_hostels).select_related(
         "tenancy", "tenancy__room", "tenancy__room__hostel", "tenancy__user"
     )
     if status_filter in (
@@ -1061,12 +1118,16 @@ def maintenance_list_view(request):
     if hostel_id:
         qs = qs.filter(tenancy__room__hostel_id=hostel_id)
 
+    from django.core.paginator import Paginator
+
+    page_obj = Paginator(qs, 30).get_page(request.GET.get("page"))
     return render(
         request,
         "tenants/maintenance.html",
         {
-            "tickets": qs,
-            "hostels": Hostel.objects.filter(is_active=True),
+            "tickets": page_obj.object_list,
+            "page_obj": page_obj,
+            "hostels": allowed_hostels,
             "status_filter": status_filter,
             "priority_filter": priority_filter,
             "selected_hostel_id": hostel_id,
@@ -1319,6 +1380,8 @@ def send_email_reminder_view(request, pk):
         Tenancy.objects.select_related("room", "room__hostel").with_financials(),
         pk=pk,
     )
+    if not request.user.can_access_hostel(tenancy.room.hostel_id):
+        return HttpResponseForbidden("You do not have access to this hostel's residents.")
     if not tenancy.email:
         messages.error(request, f"{tenancy.full_name} does not have an email address on file.")
         return redirect(safe_next_url(request, reverse("tenants:detail", args=[pk])))

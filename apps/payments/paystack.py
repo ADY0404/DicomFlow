@@ -382,15 +382,35 @@ def review_portal_payment_view(request, attempt_id):
         return redirect("tenants:detail", pk=attempt.tenancy_id)
 
     if decision == "approve":
+        from apps.payments.models import FinanceAuditLog, record_finance_audit
+
         credit_payment_attempt(attempt, request.user)
+        record_finance_audit(
+            FinanceAuditLog.Action.PORTAL_APPROVED,
+            request.user,
+            tenancy=attempt.tenancy,
+            amount=attempt.amount,
+            reference=attempt.payer_reference or attempt.reference,
+            details=f"Approved portal {attempt.get_category_display()} submission",
+        )
         messages.success(
             request,
             f"Approved and credited GH₵ {attempt.amount:,.2f} ({attempt.get_category_display()}) for {attempt.tenancy.full_name}.",
         )
     elif decision == "reject":
+        from apps.payments.models import FinanceAuditLog, record_finance_audit
+
         attempt.status = OnlinePaymentAttempt.Status.FAILED
         attempt.verified_at = timezone.now()
         attempt.save(update_fields=["status", "verified_at"])
+        record_finance_audit(
+            FinanceAuditLog.Action.PORTAL_REJECTED,
+            request.user,
+            tenancy=attempt.tenancy,
+            amount=attempt.amount,
+            reference=attempt.payer_reference or attempt.reference,
+            details=f"Rejected portal {attempt.get_category_display()} submission",
+        )
         messages.info(request, f"Rejected portal payment submission ({attempt.payer_reference or attempt.reference}).")
     else:
         messages.error(request, "Invalid review action.")

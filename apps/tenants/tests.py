@@ -1031,13 +1031,14 @@ class Phase1And2Tests(TestCase):
         task.refresh_from_db()
         self.assertEqual(task.status, SecretaryTask.Status.DONE)
 
-        # Analytics & Reports page renders always-white report sheet
+        # Analytics & Reports page is restricted to finance roles (Secretary gets 403, Finance gets 200)
+        self.assertEqual(self.client.get(reverse("payments:analytics")).status_code, 403)
+        self.client.force_login(finance)
         analytics_resp = self.client.get(reverse("payments:analytics"))
         self.assertEqual(analytics_resp.status_code, 200)
         self.assertContains(analytics_resp, "hf-report-sheet")
 
         # Overpayment protection on Rent payment
-        self.client.force_login(finance)
         before_count = Payment.objects.filter(tenancy=t_billed_leave).count()
         self.client.post(
             reverse("payments:create"),

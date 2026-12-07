@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from apps.hostels.models import Room
-from apps.notifications.models import ScheduledJobRun
+from apps.notifications.models import ScheduledJobRun, send_tracked_email
 from apps.notifications.sms import send_sms
 from apps.tenants.models import Tenancy
 
@@ -69,7 +69,7 @@ class Command(BaseCommand):
         for t in debtors:
             if t.email:
                 if not dry_run:
-                    send_mail(
+                    send_tracked_email(
                         subject=f"Rent Balance Reminder - {t.room.hostel.name} (Room {t.room.room_number})",
                         message=(
                             f"Hello {t.full_name},\n\n"
@@ -79,9 +79,7 @@ class Command(BaseCommand):
                             f"Lease End Date: {t.end_date}\n\n"
                             f"Please contact hostel management to settle your balance. Thank you."
                         ),
-                        from_email=settings.DEFAULT_FROM_EMAIL,
                         recipient_list=[t.email],
-                        fail_silently=True,
                     )
                 reminders_sent += 1
 
@@ -94,11 +92,42 @@ class Command(BaseCommand):
                 if sms_ok:
                     sms_sent += 1
 
-        # 2. Auto-archive Completed tenancies > 30 days past end_date
+        # 1b. Pre-due-date reminders for upcoming instalment due dates (next 7 days)
+        from apps.payments.models import PaymentPlanInstallment
+
+        upcoming_cutoff = today + timedelta(days=7)
+        upcoming_installments = (
+            PaymentPlanInstallment.objects.filter(
+                status__in=[PaymentPlanInstallment.Status.PENDING, PaymentPlanInstallment.Status.PARTIAL],
+                due_date__gte=today,
+                due_date__lte=upcoming_cutoff,
+                tenancy__status=Tenancy.Status.ACTIVE,
+            )
+            .select_related("tenancy", "tenancy__room", "tenancy__room__hostel")
+        )
+        for inst in upcoming_installments:
+            if inst.tenancy.email and not dry_run:
+                send_tracked_email(
+                    subject=f"Upcoming Instalment Reminder ({inst.label}) - {inst.tenancy.room.hostel.name}",
+                    message=(
+                        f"Hello {inst.tenancy.full_name},\n\n"
+                        f"Friendly reminder that your payment plan instalment '{inst.label}' "
+                        f"of GHc {inst.balance:,.2f} is due on {inst.due_date}.\n\n"
+                        f"Thank you."
+                    ),
+                    recipient_list=[inst.tenancy.email],
+                )
+                reminders_sent += 1
+
+        # 2. Auto-archive Completed tenancies > 30 days past end_date (only when rent, deposit & damages are all settled)
         archive_cutoff = today - timedelta(days=30)
         to_archive = [
             t for t in active_tenancies
-            if t.balance <= 0 and t.end_date and t.end_date < archive_cutoff
+            if t.balance <= 0
+            and t.deposit_balance <= 0
+            and t.damage_balance_total <= 0
+            and t.end_date
+            and t.end_date < archive_cutoff
         ]
         if not dry_run and to_archive:
             now = timezone.now()

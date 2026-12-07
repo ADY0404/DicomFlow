@@ -1,0 +1,78 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Utilities Billing | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Utilities (Electricity &amp; Water)</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Track ECG and GWCL meter readings, bills, and payment status per hostel or room</p>
+  </div>
+
+  <section class="hf-card p-5">
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      {% csrf_token %}
+      <div>
+        <label class="hf-label">Hostel *</label>
+        <select name="hostel" required class="hf-input">
+          {% for h in hostels %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Utility *</label>
+        <select name="utility_type" class="hf-input">
+          {% for val, label in utility_types %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Billing Period *</label>
+        <input type="text" name="billing_period" required placeholder="e.g., Dec 2026" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Amount (GH₵) *</label>
+        <input type="number" step="0.01" min="0.01" name="amount" required class="hf-input tabular-nums">
+      </div>
+      <div>
+        <label class="hf-label">Prev Meter Reading</label>
+        <input type="number" step="0.01" name="previous_reading" class="hf-input tabular-nums">
+      </div>
+      <div>
+        <label class="hf-label">Current Meter Reading</label>
+        <input type="number" step="0.01" name="current_reading" class="hf-input tabular-nums">
+      </div>
+      <div>
+        <label class="hf-label">Due Date</label>
+        <input type="date" name="due_date" class="hf-input">
+      </div>
+      <div>
+        <button type="submit" class="hf-btn-primary w-full">Record Utility Bill</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="space-y-2.5">
+    {% for b in bills %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 tabular-nums">
+        <div>
+          <p class="font-semibold text-sm text-slate-900">{{ b.hostel.name }}{% if b.room %} · Rm {{ b.room.room_number }}{% endif %} · {{ b.get_utility_type_display }} ({{ b.billing_period }})</p>
+          <p class="text-xs text-slate-500">
+            {% if b.units_used is not None %}Usage: {{ b.units_used }} units · {% endif %}
+            {% if b.due_date %}Due: {{ b.due_date|date:"d M Y" }} · {% endif %}
+            Recorded by {{ b.recorded_by.full_name }}
+          </p>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <span class="font-display font-bold text-base text-slate-900">GH₵ {{ b.amount|floatformat:2|intcomma }}</span>
+          <form method="post" action="{% url 'payments:toggle_utility' b.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="hf-btn-secondary h-9 px-3 text-xs">
+              {% if b.status == 'PAID' %}Paid (Undo){% else %}Mark Paid{% endif %}
+            </button>
+          </form>
+        </div>
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No utility bills recorded yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

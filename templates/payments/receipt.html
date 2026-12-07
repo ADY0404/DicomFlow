@@ -55,13 +55,15 @@
       </button>
       {% if wa_receipt_url and not payment.is_voided %}
         <a href="{{ wa_receipt_url }}" target="_blank" rel="noopener"
-           class="flex-1 text-center rounded-lg bg-[#25D366] hover:bg-[#1fb85a] text-white py-2.5 text-xs font-semibold">
+           class="flex-1 text-center rounded-lg bg-[#0B7A5A] hover:bg-[#096349] text-white py-2.5 text-xs font-semibold">
           WhatsApp Receipt
         </a>
       {% endif %}
-      <a href="{% url 'payments:create' %}" class="flex-1 text-center rounded-lg border border-teal-600 text-teal-700 py-2.5 text-xs font-semibold">
-        Record Another
-      </a>
+      {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
+        <a href="{% url 'payments:create' %}" class="flex-1 text-center rounded-lg border border-teal-600 text-teal-700 py-2.5 text-xs font-semibold">
+          Record Another
+        </a>
+      {% endif %}
     </div>
   </div>
 

@@ -175,7 +175,7 @@
     <div class="space-y-2">
       <h3 class="font-display text-sm font-bold text-slate-900">Hostel Performance &amp; Occupancy Summary</h3>
       <div class="overflow-x-auto border border-slate-200 rounded-md">
-        <table class="w-full text-left text-sm">
+        <table class="rt w-full text-left text-sm">
           <thead>
             <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-600">
               <th class="py-3 px-4">Hostel</th>
@@ -190,13 +190,13 @@
           <tbody class="divide-y divide-slate-100 tabular-nums">
             {% for r in hostel_rows %}
               <tr>
-                <td class="py-3 px-4 font-semibold text-slate-900">{{ r.name }} <span class="text-xs font-normal text-slate-500">({{ r.rooms }} rms)</span></td>
-                <td class="py-3 px-4 text-right text-slate-700">{{ r.occupied }}/{{ r.capacity }} ({{ r.occ_pct }}%)</td>
-                <td class="py-3 px-4 text-right text-slate-900">GH₵ {{ r.billed|floatformat:2|intcomma }}</td>
-                <td class="py-3 px-4 text-right font-semibold text-emerald-700">GH₵ {{ r.collected|floatformat:2|intcomma }}</td>
-                <td class="py-3 px-4 text-right font-semibold text-red-700">GH₵ {{ r.owed|floatformat:2|intcomma }}</td>
-                <td class="py-3 px-4 text-right text-slate-700">GH₵ {{ r.expenses|floatformat:2|intcomma }}</td>
-                <td class="py-3 px-4 text-right font-bold {% if r.net >= 0 %}text-teal-700{% else %}text-red-700{% endif %}">GH₵ {{ r.net|floatformat:2|intcomma }}</td>
+                <td data-label="Hostel" class="py-3 px-4 font-semibold text-slate-900">{{ r.name }} <span class="text-xs font-normal text-slate-500">({{ r.rooms }} rms)</span></td>
+                <td data-label="Occupancy" class="py-3 px-4 text-right text-slate-700">{{ r.occupied }}/{{ r.capacity }} ({{ r.occ_pct }}%)</td>
+                <td data-label="Billed" class="py-3 px-4 text-right text-slate-900">GH₵ {{ r.billed|floatformat:2|intcomma }}</td>
+                <td data-label="Collected" class="py-3 px-4 text-right font-semibold text-emerald-700">GH₵ {{ r.collected|floatformat:2|intcomma }}</td>
+                <td data-label="Owed" class="py-3 px-4 text-right font-semibold text-red-700">GH₵ {{ r.owed|floatformat:2|intcomma }}</td>
+                <td data-label="Expenses" class="py-3 px-4 text-right text-slate-700">GH₵ {{ r.expenses|floatformat:2|intcomma }}</td>
+                <td data-label="Net" class="py-3 px-4 text-right font-bold {% if r.net >= 0 %}text-teal-700{% else %}text-red-700{% endif %}">GH₵ {{ r.net|floatformat:2|intcomma }}</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -237,12 +237,14 @@
   </div>
 </div>
 
+{{ months_series|json_script:"analytics-months-data" }}
+{{ method_chart|json_script:"analytics-method-data" }}
 <script>
   (function () {
     function renderAnalyticsCharts() {
       if (!window.Chart) return;
-      const monthsData = {{ months_series_json|safe }};
-      const methodData = {{ method_chart_json|safe }};
+      const monthsData = JSON.parse(document.getElementById('analytics-months-data').textContent);
+      const methodData = JSON.parse(document.getElementById('analytics-method-data').textContent);
 
       const isDark = document.documentElement.classList.contains('dark');
       const tickColor = isDark ? '#cbd5e1' : '#475569';
@@ -295,6 +297,7 @@
         });
       }
     }
+    window.addEventListener('hf-theme-change', renderAnalyticsCharts);
     if (window.Chart) {
       renderAnalyticsCharts();
     } else {

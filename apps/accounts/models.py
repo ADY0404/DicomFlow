@@ -112,6 +112,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         (Role.FINANCE_OFFICER, "Finance Officer"),
         (Role.SECRETARY, "Secretary"),
         (Role.SUPERVISOR, "Supervisor"),
+        (Role.CARETAKER, "Caretaker"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -133,6 +134,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    must_change_password = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = UserManager()
@@ -208,3 +210,23 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def can_manage_system(self) -> bool:
         return self.has_capability("can_manage_system")
+
+    def accessible_hostels(self):
+        """Return active Hostel queryset scoped to this user's assigned_hostels (all if owner or unassigned)."""
+        from apps.hostels.models import Hostel
+
+        qs = Hostel.objects.filter(is_active=True)
+        if self.is_owner:
+            return qs
+        assigned_ids = list(self.assigned_hostels.values_list("pk", flat=True))
+        if assigned_ids:
+            return qs.filter(pk__in=assigned_ids)
+        return qs
+
+    def can_access_hostel(self, hostel_id) -> bool:
+        if self.is_owner or not hostel_id:
+            return True
+        assigned_ids = list(self.assigned_hostels.values_list("pk", flat=True))
+        if not assigned_ids:
+            return True
+        return hostel_id in assigned_ids

@@ -13,40 +13,53 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.rbac import capability_required
 from apps.hostels.models import Hostel
+from apps.notifications.models import send_tracked_email
 from apps.notifications.sms import send_sms
 from apps.payments.forms import RecordPaymentForm
-from apps.payments.models import DepositTransaction, Expense, Payment, PaymentMethod
+from apps.payments.models import (
+    DepositTransaction,
+    Expense,
+    FinanceAuditLog,
+    Payment,
+    PaymentMethod,
+    record_finance_audit,
+)
 from apps.tenants.models import RoomInspection, Tenancy
+
+MAX_DECIMAL_AMOUNT = Decimal("99999999.99")
 
 
 def _email_rent_receipt(payment: Payment, remaining_balance: Decimal):
     tenancy = payment.tenancy
     if not tenancy.email:
         return
-    send_mail(
-        subject=f"Payment Receipt {payment.receipt_number} — {tenancy.room.hostel.name}",
+    send_tracked_email(
+        subject=f"Payment Receipt {payment.receipt_number} - {tenancy.room.hostel.name}",
         message=(
             f"Hello {tenancy.full_name},\n\n"
             f"Thank you for your payment.\n"
             f"Receipt No: {payment.receipt_number}\n"
-            f"Hostel / Room: {tenancy.room.hostel.name} — Room {tenancy.room.room_number}\n"
+            f"Hostel / Room: {tenancy.room.hostel.name} - Room {tenancy.room.room_number}\n"
             f"Amount Paid: GH₵ {payment.amount:,.2f} ({payment.get_method_display()})\n"
             f"Date: {payment.payment_date}\n"
             f"Remaining Balance: GH₵ {max(Decimal('0.00'), remaining_balance):,.2f}\n\n"
             f"Received by: {payment.received_by.full_name}"
         ),
-        from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[tenancy.email],
-        fail_silently=True,
     )
 
 
 @capability_required("can_manage_finance")
 def payment_list_view(request):
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
     hostel_id = request.GET.get("hostel", "")
     method = request.GET.get("method", "")
+    query = request.GET.get("q", "").strip()
+    allowed_hostels = request.user.accessible_hostels()
 
-    qs = Payment.objects.select_related(
+    qs = Payment.objects.filter(tenancy__room__hostel__in=allowed_hostels).select_related(
         "tenancy",
         "tenancy__room",
         "tenancy__room__hostel",
@@ -56,22 +69,37 @@ def payment_list_view(request):
         qs = qs.filter(tenancy__room__hostel_id=hostel_id)
     if method:
         qs = qs.filter(method=method)
+    if query:
+        qs = qs.filter(
+            Q(receipt_number__icontains=query)
+            | Q(tenancy__full_name__icontains=query)
+            | Q(tenancy__room__room_number__icontains=query)
+            | Q(reference_no__icontains=query)
+        )
+
+    page_obj = Paginator(qs, 50).get_page(request.GET.get("page"))
 
     return render(
         request,
         "payments/list.html",
         {
-            "payments": qs[:200],
-            "hostels": Hostel.objects.filter(is_active=True),
+            "payments": page_obj.object_list,
+            "page_obj": page_obj,
+            "hostels": allowed_hostels,
             "methods": PaymentMethod.choices,
             "selected_hostel_id": hostel_id,
             "selected_method": method,
+            "query": query,
         },
     )
 
 
-@capability_required("can_manage_finance")
+@login_required
 def record_payment_view(request):
+    if getattr(request.user, "is_tenant", False) or (
+        not request.user.can_manage_finance and request.user.role != "CARETAKER"
+    ):
+        return HttpResponseForbidden("Access denied: you do not have permission to record payments.")
     preselected_id = request.GET.get("tenancy") or request.POST.get("tenancy")
     active_tenancies = list(
         Tenancy.objects.active()
@@ -115,6 +143,14 @@ def record_payment_view(request):
                         tx_date=payment_date,
                         recorded_by=request.user,
                         notes=notes or reference_no,
+                    )
+                    record_finance_audit(
+                        FinanceAuditLog.Action.DEPOSIT_COLLECTED,
+                        request.user,
+                        tenancy=locked_tenancy,
+                        amount=amount,
+                        reference=reference_no,
+                        details=notes or f"Security deposit collected via {method}",
                     )
                     remaining_dep = max(Decimal("0.00"), tenancy_fin.deposit_balance - amount) if tenancy_fin.deposit_due > 0 else Decimal("0.00")
                     if locked_tenancy.email:
@@ -210,6 +246,14 @@ def record_payment_view(request):
                     reference_no=reference_no,
                     payment_date=payment_date,
                     received_by=request.user,
+                )
+                record_finance_audit(
+                    FinanceAuditLog.Action.PAYMENT_RECORDED,
+                    request.user,
+                    tenancy=locked_tenancy,
+                    amount=amount,
+                    reference=payment.receipt_number,
+                    details=f"Method: {method}" + (f", Ref: {reference_no}" if reference_no else ""),
                 )
                 refreshed = Tenancy.objects.with_financials().get(pk=locked_tenancy.pk)
                 remaining_balance = refreshed.balance
@@ -313,6 +357,14 @@ def void_payment_view(request, pk):
     payment.voided_at = timezone.now()
     payment.void_reason = reason
     payment.save(update_fields=["is_voided", "voided_by", "voided_at", "void_reason"])
+    record_finance_audit(
+        FinanceAuditLog.Action.PAYMENT_VOIDED,
+        request.user,
+        tenancy=payment.tenancy,
+        amount=payment.amount,
+        reference=payment.receipt_number,
+        details=f"Reason: {reason}",
+    )
     messages.warning(request, f"Payment {payment.receipt_number} has been voided.")
     return redirect("payments:receipt", pk=pk)
 
@@ -321,9 +373,10 @@ def void_payment_view(request, pk):
 def expense_list_view(request):
     hostel_id = request.GET.get("hostel", "")
     category = request.GET.get("category", "")
+    allowed_hostels = request.user.accessible_hostels()
 
     if request.method == "POST":
-        hostel = get_object_or_404(Hostel, pk=request.POST.get("hostel"))
+        hostel = get_object_or_404(allowed_hostels, pk=request.POST.get("hostel"))
         cat = request.POST.get("category", Expense.Category.MAINTENANCE)
         vendor_name = request.POST.get("vendor_name", "").strip()[:120]
         vendor_phone = request.POST.get("vendor_phone", "").strip()[:30]
@@ -336,8 +389,8 @@ def expense_list_view(request):
         except Exception:
             amount = Decimal("0")
 
-        if not description or amount <= 0:
-            messages.error(request, "Provide a description and an amount greater than 0.")
+        if not description or not amount.is_finite() or amount <= 0 or amount > MAX_DECIMAL_AMOUNT:
+            messages.error(request, "Provide a description and a valid amount greater than 0.")
         else:
             exp = Expense.objects.create(
                 hostel=hostel,
@@ -351,6 +404,14 @@ def expense_list_view(request):
                 expense_date=exp_date,
                 recorded_by=request.user,
             )
+            record_finance_audit(
+                FinanceAuditLog.Action.EXPENSE_RECORDED,
+                request.user,
+                hostel=hostel,
+                amount=amount,
+                reference=reference_no,
+                details=f"{exp.get_category_display()}: {description}",
+            )
             from apps.notifications.models import SystemEvent, publish_event
             publish_event(
                 "EXPENSE",
@@ -363,20 +424,24 @@ def expense_list_view(request):
             messages.success(request, f"Recorded expense of GH₵ {amount:,.2f} for {hostel.name}.")
         return redirect("payments:expenses")
 
-    qs = Expense.objects.select_related("hostel", "recorded_by", "maintenance_request")
+    qs = Expense.objects.filter(hostel__in=allowed_hostels).select_related("hostel", "recorded_by", "maintenance_request")
     if hostel_id:
         qs = qs.filter(hostel_id=hostel_id)
     if category:
         qs = qs.filter(category=category)
 
+    from django.core.paginator import Paginator
+
     total_expenses = qs.aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
+    page_obj = Paginator(qs, 50).get_page(request.GET.get("page"))
     return render(
         request,
         "payments/expenses.html",
         {
-            "expenses": qs[:200],
+            "expenses": page_obj.object_list,
+            "page_obj": page_obj,
             "total_expenses": total_expenses,
-            "hostels": Hostel.objects.filter(is_active=True),
+            "hostels": allowed_hostels,
             "categories": Expense.Category.choices,
             "methods": PaymentMethod.choices,
             "selected_hostel_id": hostel_id,
@@ -389,19 +454,57 @@ def expense_list_view(request):
 @capability_required("can_manage_finance")
 @require_POST
 def delete_expense_view(request, pk):
-    expense = get_object_or_404(Expense, pk=pk)
+    expense = get_object_or_404(Expense.objects.select_related("hostel"), pk=pk)
+    record_finance_audit(
+        FinanceAuditLog.Action.EXPENSE_DELETED,
+        request.user,
+        hostel=expense.hostel,
+        amount=expense.amount,
+        reference=expense.reference_no,
+        details=f"Deleted {expense.get_category_display()}: {expense.description}",
+    )
     expense.delete()
     messages.warning(request, "Expense deleted.")
     return redirect("payments:expenses")
+
+
+@login_required
+def audit_log_view(request):
+    """Owner-only immutable finance audit log screen."""
+    from django.core.paginator import Paginator
+
+    if not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can view the Finance Audit Log.")
+
+    action_filter = request.GET.get("action", "").strip()
+    qs = FinanceAuditLog.objects.select_related("actor", "hostel", "tenancy")
+    if action_filter and action_filter in FinanceAuditLog.Action.values:
+        qs = qs.filter(action=action_filter)
+
+    paginator = Paginator(qs, 40)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "payments/audit_log.html",
+        {
+            "page_obj": page_obj,
+            "entries": page_obj.object_list,
+            "actions": FinanceAuditLog.Action.choices,
+            "selected_action": action_filter,
+        },
+    )
 
 
 @capability_required("can_manage_finance")
 def bulk_record_payments_view(request):
     hostel_id = request.GET.get("hostel", "")
     show_all = request.GET.get("show_all") == "1"
+    allowed_hostels = request.user.accessible_hostels()
 
     qs = (
         Tenancy.objects.active()
+        .filter(room__hostel__in=allowed_hostels)
         .select_related("room", "room__hostel")
         .with_financials()
         .order_by("room__hostel__name", "room__room_number", "full_name")

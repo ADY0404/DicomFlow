@@ -73,24 +73,29 @@ def lease_agreement_view(request, pk):
     if request.method == "POST":
         action = request.POST.get("action", "").strip()
 
-        if action == "update_terms" and is_staff_viewer and lease.status != LeaseAgreement.Status.SIGNED:
-            new_terms = request.POST.get("terms_text", "").strip()
-            if new_terms:
-                lease.terms_text = new_terms
-                lease.save(update_fields=["terms_text", "updated_at"])
-                messages.success(request, "Lease agreement terms updated.")
-                publish_event(
-                    "LEASE",
-                    f"Lease agreement ready for signature ({tenancy.full_name})",
-                    audience=SystemEvent.Audience.TENANT,
-                    hostel=tenancy.room.hostel,
-                    target_user=tenancy.user,
-                    actor=user,
-                    url=f"/tenants/{tenancy.pk}/lease/",
-                )
+        if action == "update_terms":
+            if not (is_staff_viewer and user.can_manage_tenants):
+                return HttpResponseForbidden("You do not have permission to edit lease clauses.")
+            if lease.status != LeaseAgreement.Status.SIGNED:
+                new_terms = request.POST.get("terms_text", "").strip()
+                if new_terms:
+                    lease.terms_text = new_terms
+                    lease.save(update_fields=["terms_text", "updated_at"])
+                    messages.success(request, "Lease agreement terms updated.")
+                    publish_event(
+                        "LEASE",
+                        f"Lease agreement ready for signature ({tenancy.full_name})",
+                        audience=SystemEvent.Audience.TENANT,
+                        hostel=tenancy.room.hostel,
+                        target_user=tenancy.user,
+                        actor=user,
+                        url=f"/tenants/{tenancy.pk}/lease/",
+                    )
             return redirect("tenants:lease_agreement", pk=tenancy.pk)
 
         if action == "sign":
+            if not (is_owner_tenant or user.can_manage_tenants):
+                return HttpResponseForbidden("You do not have permission to sign this lease agreement.")
             if lease.status == LeaseAgreement.Status.SIGNED:
                 messages.info(request, "This lease agreement is already signed.")
                 return redirect("tenants:lease_agreement", pk=tenancy.pk)

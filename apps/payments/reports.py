@@ -25,27 +25,31 @@ def monthly_statement_view(request):
         year, month = today.year, today.month
 
     hostel_id = request.GET.get("hostel", "")
-    hostels = Hostel.objects.filter(is_active=True).order_by("name")
-    selected_hostel = Hostel.objects.filter(pk=hostel_id).first() if hostel_id else None
+    hostels = request.user.accessible_hostels().order_by("name")
+    selected_hostel = hostels.filter(pk=hostel_id).first() if hostel_id else None
 
     pay_qs = Payment.objects.filter(
         is_voided=False,
         payment_date__year=year,
         payment_date__month=month,
+        tenancy__room__hostel__in=hostels,
     )
     exp_qs = Expense.objects.filter(
         expense_date__year=year,
         expense_date__month=month,
+        hostel__in=hostels,
     )
     dep_qs = DepositTransaction.objects.filter(
         tx_date__year=year,
         tx_date__month=month,
+        tenancy__room__hostel__in=hostels,
     )
     insp_qs = RoomInspection.objects.filter(
         is_voided=False,
         damage_charge__gt=0,
         inspected_at__year=year,
         inspected_at__month=month,
+        tenancy__room__hostel__in=hostels,
     )
 
     if selected_hostel:
@@ -128,21 +132,19 @@ def monthly_statement_view(request):
     )
 
 
-@login_required
+@capability_required("can_manage_finance")
 def analytics_report_view(request):
-    if getattr(request.user, "is_tenant", False):
-        return redirect("tenants:portal")
-
     today = timezone.localdate()
     hostel_id = request.GET.get("hostel", "").strip()
-    hostels = list(Hostel.objects.filter(is_active=True).order_by("name"))
-    selected_hostel = Hostel.objects.filter(pk=hostel_id).first() if hostel_id else None
+    allowed_hostels = request.user.accessible_hostels().order_by("name")
+    hostels = list(allowed_hostels)
+    selected_hostel = allowed_hostels.filter(pk=hostel_id).first() if hostel_id else None
 
-    tenancies_qs = Tenancy.objects.active().select_related("room", "room__hostel").with_financials()
-    rooms_qs = Room.objects.filter(is_active=True).select_related("hostel").with_occupancy()
-    pay_qs = Payment.objects.filter(is_voided=False)
-    dep_qs = DepositTransaction.objects.all()
-    exp_qs = Expense.objects.all()
+    tenancies_qs = Tenancy.objects.active().filter(room__hostel__in=allowed_hostels).select_related("room", "room__hostel").with_financials()
+    rooms_qs = Room.objects.filter(is_active=True, hostel__in=allowed_hostels).select_related("hostel").with_occupancy()
+    pay_qs = Payment.objects.filter(is_voided=False, tenancy__room__hostel__in=allowed_hostels)
+    dep_qs = DepositTransaction.objects.filter(tenancy__room__hostel__in=allowed_hostels)
+    exp_qs = Expense.objects.filter(hostel__in=allowed_hostels)
 
     if selected_hostel:
         tenancies_qs = tenancies_qs.filter(room__hostel=selected_hostel)
@@ -328,12 +330,12 @@ def analytics_report_view(request):
             "selected_hostel": selected_hostel,
             "selected_hostel_id": hostel_id,
             "generated_on": today,
-            "months_series_json": json.dumps(months_series),
+            "months_series": months_series,
             "method_rows": method_rows,
-            "method_chart_json": json.dumps({
+            "method_chart": {
                 "labels": [m["label"] for m in method_rows],
                 "values": [float(m["total"]) for m in method_rows],
-            }),
+            },
             "rent_owed": rent_owed,
             "deposit_owed": deposit_owed,
             "damage_owed": damage_owed,

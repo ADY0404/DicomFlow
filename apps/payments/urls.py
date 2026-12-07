@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import exports, paystack, reports, views
+from . import controls, exports, paystack, reports, views
 
 app_name = "payments"
 
@@ -8,6 +8,14 @@ urlpatterns = [
     path("payments/", views.payment_list_view, name="list"),
     path("payments/new/", views.record_payment_view, name="create"),
     path("payments/bulk/", views.bulk_record_payments_view, name="bulk_create"),
+    path("payments/approvals/", controls.approvals_queue_view, name="approvals"),
+    path("payments/approvals/create/", controls.create_approval_request_view, name="create_approval"),
+    path("payments/approvals/<uuid:pk>/review/", controls.review_approval_view, name="review_approval"),
+    path("payments/cash-up/", controls.daily_cashup_view, name="cashup"),
+    path("payments/cash-up/<uuid:pk>/verify/", controls.verify_cashup_view, name="verify_cashup"),
+    path("payments/utilities/", controls.utilities_view, name="utilities"),
+    path("payments/utilities/<uuid:pk>/toggle/", controls.toggle_utility_paid_view, name="toggle_utility"),
+    path("payments/plans/", controls.payment_plans_view, name="payment_plans"),
     path("payments/<uuid:pk>/receipt/", views.payment_receipt_view, name="receipt"),
     path("payments/<uuid:pk>/void/", views.void_payment_view, name="void"),
     path("payments/paystack/init/<uuid:tenancy_id>/", paystack.paystack_init_view, name="paystack_init"),
@@ -21,5 +29,6 @@ urlpatterns = [
     path("expenses/<uuid:pk>/delete/", views.delete_expense_view, name="delete_expense"),
     path("reports/monthly/", reports.monthly_statement_view, name="monthly_statement"),
     path("reports/analytics/", reports.analytics_report_view, name="analytics"),
+    path("audit-log/", views.audit_log_view, name="audit_log"),
     path("exports/<str:kind>.<str:fmt>", exports.export_report_view, name="export"),
 ]

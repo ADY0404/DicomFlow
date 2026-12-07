@@ -1,0 +1,57 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Payment Plans | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Instalment Payment Plans</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Schedule partial rent instalments with individual due dates and reminders</p>
+  </div>
+
+  <section class="hf-card p-5">
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      {% csrf_token %}
+      <div class="sm:col-span-2">
+        <label class="hf-label">Resident *</label>
+        <select name="tenancy" required class="hf-input">
+          {% for t in tenancies %}
+            <option value="{{ t.pk }}">{{ t.full_name }} ({{ t.room.hostel.name }} Rm {{ t.room.room_number }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Label *</label>
+        <input type="text" name="label" required value="Instalment 1" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Due Date *</label>
+        <input type="date" name="due_date" required value="{{ today|date:'Y-m-d' }}" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Amount (GH₵) *</label>
+        <input type="number" step="0.01" min="0.01" name="amount_due" required class="hf-input tabular-nums">
+      </div>
+      <div class="sm:col-span-2 lg:col-span-5">
+        <button type="submit" class="hf-btn-primary">Add Instalment</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="space-y-2.5">
+    {% for i in installments %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 tabular-nums">
+        <div>
+          <p class="font-semibold text-sm text-slate-900">{{ i.tenancy.full_name }} · {{ i.label }}</p>
+          <p class="text-xs text-slate-500">{{ i.tenancy.room.hostel.name }} Rm {{ i.tenancy.room.room_number }} · Due {{ i.due_date|date:"d M Y" }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="font-display font-bold text-sm text-slate-900">GH₵ {{ i.amount_due|floatformat:2|intcomma }}</span>
+          <span class="hf-badge {% if i.status == 'PAID' %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-amber-50 text-amber-800 border-amber-200{% endif %}">{{ i.get_status_display }}</span>
+        </div>
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No instalment plans created yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

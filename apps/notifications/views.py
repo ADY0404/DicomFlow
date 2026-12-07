@@ -496,7 +496,7 @@ def notifications_poll_view(request):
             Q(target_user=user)
             | Q(audience__in=[SystemEvent.Audience.ALL, SystemEvent.Audience.STAFF, SystemEvent.Audience.SECRETARY])
         )
-    elif user.role == User.Role.OWNER:
+    elif user.is_owner:
         ev_qs = ev_qs.filter(
             Q(target_user=user)
             | Q(audience__in=[

@@ -57,7 +57,7 @@ After running `migrate` against Supabase, paste and run `scripts/supabase_lockdo
 ## Production Deployment (Render Blueprint)
 1. Push this repository to GitHub.
 2. In [Render](https://render.com), choose **New → Blueprint** and select the repo (`render.yaml` configures both the Django web service and the Monday 8:00 AM cron job).
-3. Fill in `DATABASE_URL`, `DIRECT_DATABASE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and `RESEND_API_KEY`.
+3. Fill in `DATABASE_URL`, `DIRECT_DATABASE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `BREVO_API_KEY`, `ADMIN_URL` (optional custom admin path), and self-hosted Web Push VAPID keys (`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`, generated locally via `python manage.py generate_vapid_keys` with no third-party push service). Health checks run at `/health/`.
 4. After the first deploy, open the Render shell once to run `python manage.py migrate`, `python manage.py seed_hostels`, and `python manage.py createsuperuser`.
 
 ---

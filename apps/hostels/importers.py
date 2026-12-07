@@ -109,10 +109,21 @@ def import_excel_view(request):
             messages.error(request, "Please upload a valid .xlsx Excel file.")
             return redirect("hostels:import_excel")
 
+        if upload.size > 5 * 1024 * 1024:
+            messages.error(request, "Excel file is too large (maximum 5 MB).")
+            return redirect("hostels:import_excel")
+
         try:
-            wb = openpyxl.load_workbook(upload, data_only=True)
+            wb = openpyxl.load_workbook(upload, data_only=True, read_only=True)
             ws = wb.active
-            rows = list(ws.iter_rows(values_only=True))
+            rows = []
+            for idx, row in enumerate(ws.iter_rows(values_only=True)):
+                if idx > 1001:
+                    wb.close()
+                    messages.error(request, "Workbook exceeds the maximum of 1,000 data rows per import.")
+                    return redirect("hostels:import_excel")
+                rows.append(row)
+            wb.close()
         except Exception as exc:
             messages.error(request, f"Could not read Excel file: {exc}")
             return redirect("hostels:import_excel")

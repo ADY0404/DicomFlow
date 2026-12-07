@@ -4,11 +4,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0F766E">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0F766E">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1220">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="data:,">
+  <link rel="apple-touch-icon" href="/static/pwa/apple-touch-icon.png">
+  <link rel="icon" href="/static/pwa/icon.svg" type="image/svg+xml">
   <title>{% block title %}HostelFlow{% endblock %}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,20 +27,34 @@
         var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
         document.documentElement.classList.toggle('dark', isDark);
         document.documentElement.dataset.themeMode = mode;
+        if (localStorage.getItem('hf-data-lite') === '1') {
+          document.documentElement.classList.add('hf-data-lite');
+        }
       } catch (e) {}
+      window.toggleDataLite = function () {
+        var next = !document.documentElement.classList.contains('hf-data-lite');
+        document.documentElement.classList.toggle('hf-data-lite', next);
+        try { localStorage.setItem('hf-data-lite', next ? '1' : '0'); } catch (e) {}
+        document.querySelectorAll('[data-lite-label]').forEach(function (el) {
+          el.textContent = next ? 'Data-Lite: On' : 'Data-Lite: Off';
+        });
+      };
     })();
   </script>
-  <script defer src="https://unpkg.com/htmx.org@2.0.4"></script>
-  <script defer src="https://unpkg.com/lucide@latest"></script>
+  <script defer src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
 </head>
 <body hx-history="false" class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <a href="#hf-main-area" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-teal-700 focus:text-white focus:text-sm focus:font-semibold">
+    Skip to main content
+  </a>
   <!-- Instant Top Navigation Progress Bar -->
   <div id="hf-progress-bar" class="hf-progress-bar print:hidden" aria-hidden="true"></div>
   <!-- Non-Destructive Content Skeleton Overlay (never mutates main DOM or corrupts browser Back history) -->
   <div id="hf-content-skeleton" class="hidden fixed inset-x-0 bottom-0 top-16 lg:left-64 z-20 bg-[#f6f8fa] dark:bg-slate-950 p-4 sm:p-6 overflow-y-auto print:hidden" aria-hidden="true"></div>
 
   <!-- Role-Aware Live Update Toast -->
-  <div id="hf-live-toast" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
+  <div id="hf-live-toast" role="status" aria-live="polite" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
     <div class="flex items-start gap-3">
       <span class="mt-0.5 inline-flex h-7 w-7 rounded-md bg-teal-700 text-white items-center justify-center shrink-0">
         <i data-lucide="bell-ring" class="w-4 h-4"></i>
@@ -76,10 +93,79 @@
     function syncOnlineBanner() {
       const el = document.getElementById('offline-banner');
       if (el) el.classList.toggle('hidden', navigator.onLine);
+      if (navigator.onLine && typeof window.hfSyncOfflineQueue === 'function') {
+        window.hfSyncOfflineQueue();
+      }
     }
     window.addEventListener('online', syncOnlineBanner);
     window.addEventListener('offline', syncOnlineBanner);
     syncOnlineBanner();
+
+    // Offline Entry Queue (records payments/forms offline and auto-syncs when reconnected)
+    (function initOfflineQueue() {
+      const KEY = 'hf-offline-queue-v1';
+      function loadQ() {
+        try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
+      }
+      function saveQ(arr) {
+        try { localStorage.setItem(KEY, JSON.stringify(arr)); } catch (e) {}
+      }
+      function getCookie(name) {
+        const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]+)'));
+        return m ? decodeURIComponent(m[1]) : '';
+      }
+      window.hfQueueOfflineForm = function (formEl) {
+        const fd = new FormData(formEl);
+        const entries = [];
+        fd.forEach((v, k) => { if (k !== 'csrfmiddlewaretoken' && typeof v === 'string') entries.push([k, v]); });
+        const q = loadQ();
+        q.push({ url: formEl.action || window.location.pathname, entries, queuedAt: new Date().toISOString() });
+        saveQ(q);
+        return q.length;
+      };
+      window.hfSyncOfflineQueue = async function () {
+        const q = loadQ();
+        if (!q.length || !navigator.onLine) return 0;
+        const remaining = [];
+        let synced = 0;
+        for (const item of q) {
+          try {
+            const body = new URLSearchParams(item.entries);
+            const resp = await fetch(item.url, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': getCookie('csrftoken'),
+              },
+              body: body.toString(),
+            });
+            if (resp.ok || resp.status === 302) {
+              synced += 1;
+            } else {
+              remaining.push(item);
+            }
+          } catch (e) {
+            remaining.push(item);
+          }
+        }
+        saveQ(remaining);
+        return synced;
+      };
+      document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!form || !form.hasAttribute('data-offline-queue')) return;
+        if (!navigator.onLine) {
+          e.preventDefault();
+          const count = window.hfQueueOfflineForm(form);
+          const banner = document.getElementById('offline-banner');
+          if (banner) {
+            banner.classList.remove('hidden');
+            banner.textContent = 'Offline: saved entry locally (' + count + ' pending). Will sync automatically when reconnected.';
+          }
+        }
+      });
+    })();
 
     // Instant Sub-Second Navigation: Hover/Touch Prefetch + Route-Matched Skeleton Loader
     (function initFastNavAndSkeleton() {
@@ -340,71 +426,119 @@
         return out;
       }
 
-      function syncPushLabels(subscribed) {
+      function syncPushLabels(state) {
         document.querySelectorAll('[data-push-label]').forEach((el) => {
-          el.textContent = subscribed ? 'Push Alerts: On' : 'Enable Push Alerts';
+          if (state === 'blocked') {
+            el.textContent = 'Push: Blocked';
+          } else if (state === true || state === 'on') {
+            el.textContent = 'Push Alerts: On';
+          } else {
+            el.textContent = 'Enable Push Alerts';
+          }
         });
       }
 
+      window.hfClearCachesOnLogout = function () {
+        try {
+          if (window.caches) {
+            caches.keys().then((keys) => {
+              keys.filter((k) => k.startsWith('hostelflow-pages')).forEach((k) => caches.delete(k));
+            });
+          }
+          if (navigator.clearAppBadge) {
+            navigator.clearAppBadge().catch(() => {});
+          }
+        } catch (e) {}
+      };
+
       window.toggleWebPush = async function () {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-          alert('Push notifications are not supported on this browser.');
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+          showLiveToast({ title: 'Push notifications are not supported on this browser. On iPhone, install HostelFlow to your Home Screen first.', url: window.location.pathname });
           return;
         }
-        const reg = await navigator.serviceWorker.ready;
-        const existing = await reg.pushManager.getSubscription();
-        if (existing) {
-          await fetch('/notifications/push/unsubscribe/', {
+        if (Notification.permission === 'denied') {
+          syncPushLabels('blocked');
+          showLiveToast({ title: 'Push notifications are blocked in your browser settings. Allow notifications for this site to re-enable them.', url: window.location.pathname });
+          return;
+        }
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const existing = await reg.pushManager.getSubscription();
+          if (existing) {
+            await fetch('/notifications/push/unsubscribe/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+              body: JSON.stringify({ endpoint: existing.endpoint }),
+            });
+            await existing.unsubscribe();
+            syncPushLabels(false);
+            return;
+          }
+          if (!vapidPublicKey) {
+            syncPushLabels(false);
+            showLiveToast({ title: 'Push alerts are not configured on the server yet (missing VAPID keys).', url: window.location.pathname });
+            return;
+          }
+          const perm = await Notification.requestPermission();
+          if (perm === 'denied') {
+            syncPushLabels('blocked');
+            showLiveToast({ title: 'Notifications were blocked. Enable them in your browser site settings to receive alerts.', url: window.location.pathname });
+            return;
+          }
+          if (perm !== 'granted') return;
+          const sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+          });
+          const resp = await fetch('/notifications/push/subscribe/', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
-            body: JSON.stringify({ endpoint: existing.endpoint }),
+            body: JSON.stringify(sub.toJSON()),
           });
-          await existing.unsubscribe();
+          if (!resp.ok) {
+            await sub.unsubscribe().catch(() => {});
+            syncPushLabels(false);
+            showLiveToast({ title: 'Could not save push subscription. Please try again.', url: window.location.pathname });
+            return;
+          }
+          syncPushLabels(true);
+        } catch (err) {
           syncPushLabels(false);
-          return;
+          showLiveToast({ title: 'Could not enable push alerts on this device.', url: window.location.pathname });
         }
-        if (!vapidPublicKey) {
-          const perm = await Notification.requestPermission();
-          syncPushLabels(perm === 'granted');
-          return;
-        }
-        const perm = await Notification.requestPermission();
-        if (perm !== 'granted') return;
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-        });
-        await fetch('/notifications/push/subscribe/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
-          body: JSON.stringify(sub.toJSON()),
-        });
-        syncPushLabels(true);
       };
 
       if ('serviceWorker' in navigator && 'PushManager' in window) {
-        navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((sub) => {
-          syncPushLabels(Boolean(sub));
-        }).catch(() => {});
+        if ('Notification' in window && Notification.permission === 'denied') {
+          syncPushLabels('blocked');
+        } else {
+          navigator.serviceWorker.ready.then((reg) => reg.pushManager.getSubscription()).then((sub) => {
+            syncPushLabels(Boolean(sub));
+          }).catch(() => {});
+        }
       }
 
+      let sharedAudioCtx = null;
       function playNotificationChime() {
         if (!isSoundEnabled()) return;
         try {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!AudioCtx) return;
-          const ctx = new AudioCtx();
-          const now = ctx.currentTime;
+          if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+          if (sharedAudioCtx.state === 'suspended') {
+            sharedAudioCtx.resume().catch(() => {});
+          }
+          const now = sharedAudioCtx.currentTime;
           [[880, 0, 0.14], [1174.66, 0.14, 0.2]].forEach(([freq, delay, dur]) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
+            const osc = sharedAudioCtx.createOscillator();
+            const gain = sharedAudioCtx.createGain();
             osc.type = 'sine';
             osc.frequency.setValueAtTime(freq, now + delay);
             gain.gain.setValueAtTime(0.001, now + delay);
             gain.gain.exponentialRampToValueAtTime(0.08, now + delay + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sharedAudioCtx.destination);
             osc.start(now + delay);
             osc.stop(now + delay + dur + 0.02);
           });

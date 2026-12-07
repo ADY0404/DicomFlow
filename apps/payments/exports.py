@@ -11,7 +11,7 @@ from apps.payments.models import Expense, Payment
 from apps.tenants.models import Tenancy
 
 
-def _build_rows(kind: str):
+def _build_rows(kind: str, allowed_hostels):
     if kind in ("tenants", "debtors"):
         headers = [
             "Hostel",
@@ -31,7 +31,7 @@ def _build_rows(kind: str):
             "Deposit Held (GHS)",
             "Status",
         ]
-        qs = Tenancy.objects.active().select_related("room", "room__hostel").with_financials()
+        qs = Tenancy.objects.active().filter(room__hostel__in=allowed_hostels).select_related("room", "room__hostel").with_financials()
         if kind == "debtors":
             qs = qs.filter(balance__gt=0)
         rows = []
@@ -69,7 +69,7 @@ def _build_rows(kind: str):
             "Received By",
             "Voided",
         ]
-        qs = Payment.objects.select_related(
+        qs = Payment.objects.filter(tenancy__room__hostel__in=allowed_hostels).select_related(
             "tenancy", "tenancy__room", "tenancy__room__hostel", "received_by"
         )
         rows = []
@@ -101,7 +101,7 @@ def _build_rows(kind: str):
             "Amount (GHS)",
             "Recorded By",
         ]
-        qs = Expense.objects.select_related("hostel", "recorded_by")
+        qs = Expense.objects.filter(hostel__in=allowed_hostels).select_related("hostel", "recorded_by")
         rows = []
         for e in qs:
             rows.append([
@@ -129,7 +129,7 @@ def _build_rows(kind: str):
             "Rent Per Person (GHS)",
             "Status",
         ]
-        qs = Room.objects.filter(is_active=True).select_related("hostel").with_occupancy()
+        qs = Room.objects.filter(is_active=True, hostel__in=allowed_hostels).select_related("hostel").with_occupancy()
         rows = []
         for r in qs:
             rows.append([
@@ -155,7 +155,7 @@ def export_report_view(request, kind: str, fmt: str):
     if fmt not in ("csv", "xlsx"):
         raise Http404("Unsupported export format.")
 
-    headers, rows = _build_rows(kind)
+    headers, rows = _build_rows(kind, request.user.accessible_hostels())
     stamp = timezone.localdate().strftime("%Y%m%d")
     filename = f"hostelflow_{kind}_{stamp}.{fmt}"
 

@@ -1,0 +1,64 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Room Waitlist | HostelFlow{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Room Waitlist &amp; Hold Fees</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Capture demand when rooms are full and track optional reservation hold fees</p>
+  </div>
+
+  <section class="hf-card p-5">
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      {% csrf_token %}
+      <div>
+        <label class="hf-label">Hostel *</label>
+        <select name="hostel" required class="hf-input">
+          {% for h in hostels %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Full Name *</label>
+        <input type="text" name="full_name" required class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Phone (+233) *</label>
+        <input type="text" name="phone" required placeholder="0241234567" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Hold Fee (GH₵)</label>
+        <input type="number" step="0.01" min="0" name="hold_fee" value="0.00" class="hf-input tabular-nums">
+      </div>
+      <div>
+        <label class="hf-label">Email</label>
+        <input type="email" name="email" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Gender</label>
+        <select name="gender" class="hf-input">
+          <option value="UNSPECIFIED">Unspecified</option>
+          <option value="MALE">Male</option>
+          <option value="FEMALE">Female</option>
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <button type="submit" class="hf-btn-primary w-full">Add to Waitlist</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="space-y-2.5">
+    {% for w in entries %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 tabular-nums">
+        <div>
+          <p class="font-semibold text-sm text-slate-900">{{ w.full_name }} · {{ w.hostel.name }}</p>
+          <p class="text-xs text-slate-500">{{ w.phone_e164 }}{% if w.email %} · {{ w.email }}{% endif %}{% if w.hold_fee > 0 %} · Hold Fee: GH₵ {{ w.hold_fee|floatformat:2|intcomma }}{% endif %}</p>
+        </div>
+        <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">{{ w.get_status_display }}</span>
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No residents on the waitlist yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

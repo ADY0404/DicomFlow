@@ -33,7 +33,9 @@ def room_inventory_view(request, pk):
     if not (is_owner_tenant or is_staff_viewer):
         return HttpResponseForbidden("You do not have access to this room inventory.")
 
-    if request.method == "POST" and is_staff_viewer:
+    if request.method == "POST":
+        if not (is_staff_viewer and user.can_manage_tenants):
+            return HttpResponseForbidden("You do not have permission to edit room inventory.")
         action = request.POST.get("action", "").strip()
 
         if action == "seed_defaults":

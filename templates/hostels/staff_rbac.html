@@ -152,7 +152,11 @@
                 Joined {{ u.created_at|date:"d M Y" }} · Last sign-in: {% if u.last_login %}{{ u.last_login|date:"d M Y, H:i" }}{% else %}Never{% endif %}
               </span>
               <div class="flex items-center gap-2">
-                {% if u.pk != request.user.pk %}
+                {% if u.pk == request.user.pk %}
+                  <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">Current Session</span>
+                {% elif u.is_owner and not request.user.is_owner %}
+                  <span class="hf-badge bg-slate-100 text-slate-600 border-slate-200">Owner Protected</span>
+                {% else %}
                   <form method="post" action="{% url 'hostels:toggle_staff' u.pk %}">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{% url 'hostels:staff_rbac' %}">
@@ -160,8 +164,6 @@
                       {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
                     </button>
                   </form>
-                {% else %}
-                  <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">Current Session</span>
                 {% endif %}
               </div>
             </div>
@@ -169,7 +171,7 @@
             <!-- Card Group B & C: Side-by-Side Functional Panels -->
             <div class="p-5 bg-slate-50/70 grid grid-cols-1 xl:grid-cols-12 gap-5">
             <!-- Group B: Access & Permissions -->
-            <div class="{% if u.pk != request.user.pk %}xl:col-span-8{% else %}xl:col-span-12{% endif %} rounded-lg bg-white border border-slate-200 p-4 space-y-4">
+            <div class="{% if u.pk != request.user.pk and request.user.is_owner or u.pk != request.user.pk and not u.is_owner %}xl:col-span-8{% else %}xl:col-span-12{% endif %} rounded-lg bg-white border border-slate-200 p-4 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div class="flex items-center gap-2">
                   <i data-lucide="shield-check" class="w-4 h-4 text-teal-700"></i>
@@ -184,35 +186,39 @@
                 </div>
               </div>
 
-              <form method="post" action="{% url 'hostels:save_user_rbac' u.pk %}" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 items-end">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{% url 'hostels:staff_rbac' %}">
-                <div class="col-span-2 sm:col-span-1">
-                  <label class="hf-label text-xs">Role Group</label>
-                  <select name="role" class="hf-input h-9 text-xs" {% if u.pk == request.user.pk %}disabled{% endif %}>
-                    {% for code, label in primary_roles %}
-                      <option value="{{ code }}" {% if u.role == code %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-                {% for pr in u.perm_rows %}
-                  <div>
-                    <label class="hf-label text-xs">{{ pr.short }}</label>
-                    <select name="perm_{{ pr.code }}" class="hf-input h-9 text-xs">
-                      <option value="inherit" {% if pr.override_val == 'inherit' %}selected{% endif %}>Group</option>
-                      <option value="allow" {% if pr.override_val == 'allow' %}selected{% endif %}>Allow</option>
-                      <option value="deny" {% if pr.override_val == 'deny' %}selected{% endif %}>Deny</option>
+              {% if request.user.is_owner or not u.is_owner %}
+                <form method="post" action="{% url 'hostels:save_user_rbac' u.pk %}" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 items-end">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{% url 'hostels:staff_rbac' %}">
+                  <div class="col-span-2 sm:col-span-1">
+                    <label class="hf-label text-xs">Role Group</label>
+                    <select name="role" class="hf-input h-9 text-xs" {% if u.pk == request.user.pk %}disabled{% endif %}>
+                      {% for code, label in primary_roles %}
+                        {% if request.user.is_owner or code != 'ADMIN' and code != 'OWNER' %}
+                          <option value="{{ code }}" {% if u.role == code %}selected{% endif %}>{{ label }}</option>
+                        {% endif %}
+                      {% endfor %}
                     </select>
                   </div>
-                {% endfor %}
-                <div class="col-span-2 sm:col-span-3 lg:col-span-1">
-                  <button type="submit" class="hf-btn-primary h-9 w-full text-xs">Save</button>
-                </div>
-              </form>
+                  {% for pr in u.perm_rows %}
+                    <div>
+                      <label class="hf-label text-xs">{{ pr.short }}</label>
+                      <select name="perm_{{ pr.code }}" class="hf-input h-9 text-xs" {% if pr.code == 'can_manage_system' and not request.user.is_owner %}disabled{% endif %}>
+                        <option value="inherit" {% if pr.override_val == 'inherit' %}selected{% endif %}>Group</option>
+                        <option value="allow" {% if pr.override_val == 'allow' %}selected{% endif %}>Allow</option>
+                        <option value="deny" {% if pr.override_val == 'deny' %}selected{% endif %}>Deny</option>
+                      </select>
+                    </div>
+                  {% endfor %}
+                  <div class="col-span-2 sm:col-span-3 lg:col-span-1">
+                    <button type="submit" class="hf-btn-primary h-9 w-full text-xs">Save</button>
+                  </div>
+                </form>
+              {% endif %}
             </div>
 
             <!-- Group C: Security & Credentials -->
-            {% if u.pk != request.user.pk %}
+            {% if u.pk != request.user.pk and request.user.is_owner or u.pk != request.user.pk and not u.is_owner %}
               <div class="xl:col-span-4 rounded-lg bg-white border border-slate-200 p-4 space-y-3">
                 <div class="flex items-center gap-2 border-b border-slate-100 pb-2.5">
                   <i data-lucide="key-round" class="w-4 h-4 text-teal-700"></i>
@@ -293,15 +299,17 @@
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 flex-1">
               {% for cap in capability_details %}
-                <label class="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 cursor-pointer hover:border-teal-600">
-                  <input type="checkbox" name="{{ cap.code }}" class="accent-teal-700"
-                         {% if cap.code == 'can_view_overview' and grp.perms.can_view_overview %}checked
-                         {% elif cap.code == 'can_manage_finance' and grp.perms.can_manage_finance %}checked
-                         {% elif cap.code == 'can_manage_comms' and grp.perms.can_manage_comms %}checked
-                         {% elif cap.code == 'can_manage_tenants' and grp.perms.can_manage_tenants %}checked
-                         {% elif cap.code == 'can_manage_system' and grp.perms.can_manage_system %}checked{% endif %}>
-                  <span>{{ cap.short }}</span>
-                </label>
+                {% if cap.code != 'can_manage_system' or request.user.is_owner %}
+                  <label class="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 cursor-pointer hover:border-teal-600">
+                    <input type="checkbox" name="{{ cap.code }}" class="accent-teal-700"
+                           {% if cap.code == 'can_view_overview' and grp.perms.can_view_overview %}checked
+                           {% elif cap.code == 'can_manage_finance' and grp.perms.can_manage_finance %}checked
+                           {% elif cap.code == 'can_manage_comms' and grp.perms.can_manage_comms %}checked
+                           {% elif cap.code == 'can_manage_tenants' and grp.perms.can_manage_tenants %}checked
+                           {% elif cap.code == 'can_manage_system' and grp.perms.can_manage_system %}checked{% endif %}>
+                    <span>{{ cap.short }}</span>
+                  </label>
+                {% endif %}
               {% endfor %}
             </div>
             <button type="submit" class="hf-btn-primary h-9 px-4 text-xs shrink-0">Save Policy</button>
@@ -354,7 +362,9 @@
             <label class="hf-label">Role Group *</label>
             <select name="role" class="hf-input">
               {% for code, label in primary_roles %}
-                <option value="{{ code }}">{{ label }}</option>
+                {% if request.user.is_owner or code != 'ADMIN' and code != 'OWNER' %}
+                  <option value="{{ code }}">{{ label }}</option>
+                {% endif %}
               {% endfor %}
             </select>
           </div>
