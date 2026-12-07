@@ -8,9 +8,11 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1220">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ site_config.site_name|default:'HostelFlow' }}">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/pwa/apple-touch-icon.png">
+  <link rel="apple-touch-startup-image" href="/static/pwa/splash-1284x2778.png">
   <link rel="icon" href="/static/pwa/icon.svg" type="image/svg+xml">
   <title>{% block title %}{{ site_config.site_name|default:"HostelFlow" }}{% endblock %}</title>
 
@@ -45,6 +47,42 @@
   <script defer src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
 </head>
 <body hx-history="false" class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Instant PWA Standalone Launch Splash Screen (0ms inline paint, fades out smoothly once app is ready) -->
+  <div id="hf-pwa-splash" aria-hidden="true"
+       style="display:none;position:fixed;inset:0;z-index:9999;background:#0F172A;color:#FFFFFF;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity 0.28s ease;padding:24px;text-align:center;">
+    <div style="width:72px;height:72px;border-radius:16px;background:#0F766E;box-shadow:0 0 0 10px rgba(15,118,110,0.22);display:flex;align-items:center;justify-content:center;">
+      <img src="/static/pwa/icon.svg" alt="" width="44" height="44" style="display:block;">
+    </div>
+    <div>
+      <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;">{{ site_config.site_name|default:"HostelFlow" }}</div>
+      <div style="font-size:12px;color:#94A3B8;margin-top:4px;">{{ site_config.tagline|default:"Hostel Management" }}</div>
+    </div>
+    <div style="width:140px;height:4px;border-radius:4px;background:#1E293B;overflow:hidden;margin-top:4px;">
+      <div style="width:45%;height:100%;background:#14B8A6;border-radius:4px;animation:hf-splash-slide 1.1s ease-in-out infinite;"></div>
+    </div>
+    <style>@keyframes hf-splash-slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}</style>
+  </div>
+  <script>
+    (function () {
+      var splash = document.getElementById('hf-pwa-splash');
+      if (!splash) return;
+      var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+      var alreadyBooted = false;
+      try { alreadyBooted = sessionStorage.getItem('hf-pwa-booted') === '1'; } catch (e) {}
+      if (!isStandalone || alreadyBooted) return;
+      splash.style.display = 'flex';
+      var dismissed = false;
+      function hideSplash() {
+        if (dismissed) return;
+        dismissed = true;
+        try { sessionStorage.setItem('hf-pwa-booted', '1'); } catch (e) {}
+        splash.style.opacity = '0';
+        setTimeout(function () { splash.style.display = 'none'; }, 300);
+      }
+      window.addEventListener('load', function () { setTimeout(hideSplash, 150); }, { once: true });
+      setTimeout(hideSplash, 2600);
+    })();
+  </script>
   <a href="#hf-main-area" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-teal-700 focus:text-white focus:text-sm focus:font-semibold">
     Skip to main content
   </a>

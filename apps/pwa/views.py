@@ -43,12 +43,18 @@ def manifest_view(request):
 
 def service_worker_view(request):
     sw_js = """
-const STATIC_CACHE = 'hostelflow-static-v5';
+const STATIC_CACHE = 'hostelflow-static-v6';
 const OFFLINE_URL = '/offline/';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll([OFFLINE_URL, '/static/pwa/icon.svg', '/static/pwa/badge-96.png']))
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll([
+      OFFLINE_URL,
+      '/static/pwa/icon.svg',
+      '/static/pwa/icon-192.png',
+      '/static/pwa/badge-96.png',
+      '/static/pwa/splash-1284x2778.png',
+    ]))
   );
   self.skipWaiting();
 });
