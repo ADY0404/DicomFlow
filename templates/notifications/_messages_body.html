@@ -1,6 +1,6 @@
-<div class="hf-card overflow-hidden grid lg:grid-cols-12 min-h-[calc(100dvh-11rem)] lg:h-[calc(100dvh-8.5rem)]">
+<div class="hf-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 h-[calc(100dvh-10.5rem)] md:h-[calc(100dvh-8rem)] min-h-[420px]">
   <!-- LEFT PANE: Conversations Sidebar (hidden on mobile when a thread is open) -->
-  <section class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex flex-col relative bg-white dark:bg-slate-900 {% if mobile_thread_open %}hidden lg:flex{% else %}flex{% endif %}">
+  <section class="lg:col-span-4 min-h-0 overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex-col relative bg-white dark:bg-slate-900 {% if mobile_thread_open %}hidden lg:flex{% else %}flex{% endif %}">
     <!-- Top Header + Search + Filter Tabs -->
     <div class="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3 shrink-0">
       <div class="flex items-center justify-between gap-2">
@@ -118,7 +118,7 @@
   </section>
 
   <!-- RIGHT PANE: Active Thread & Rich Composer (full width on mobile when open) -->
-  <section class="lg:col-span-8 flex flex-col min-h-0 bg-slate-50/70 dark:bg-slate-950/60 {% if not mobile_thread_open %}hidden lg:flex{% else %}flex{% endif %}">
+  <section class="lg:col-span-8 flex-col min-h-0 overflow-hidden bg-slate-50/70 dark:bg-slate-950/60 {% if not mobile_thread_open %}hidden lg:flex{% else %}flex{% endif %}">
     {% if active_partner %}
       <!-- Thread Header -->
       <div class="px-4 sm:px-5 py-3.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">

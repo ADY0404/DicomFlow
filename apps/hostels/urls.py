@@ -21,6 +21,7 @@ urlpatterns = [
     path("settings/staff/create/", views.create_staff_view, name="create_staff"),
     path("settings/staff/<uuid:pk>/toggle/", views.toggle_staff_active_view, name="toggle_staff"),
     path("settings/staff/<uuid:pk>/reset-password/", views.reset_staff_password_view, name="reset_staff_password"),
+    path("settings/staff/<uuid:pk>/email-credentials/", views.email_staff_credentials_view, name="email_staff_credentials"),
     path("settings/rbac/group/", views.save_group_rbac_view, name="save_group_rbac"),
     path("settings/rbac/user/<uuid:pk>/", views.save_user_rbac_view, name="save_user_rbac"),
 ]

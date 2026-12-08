@@ -57,7 +57,11 @@ html.dark {
 @layer base {
   html {
     font-size: 16px;
+    width: 100%;
+    max-width: 100%;
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
@@ -69,8 +73,38 @@ html.dark {
     color: var(--text);
     font-size: 0.9375rem;
     line-height: 1.55;
+    width: 100%;
+    max-width: 100%;
     overflow-x: clip;
-    max-width: 100vw;
+    overscroll-behavior-x: none;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
+
+  main,
+  main > *,
+  section,
+  article,
+  form {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Prevent iOS Safari / mobile browser auto-zoom when focusing inputs < 16px */
+  @media (max-width: 1024px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   .overflow-x-auto {

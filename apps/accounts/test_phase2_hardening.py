@@ -463,3 +463,39 @@ class Phase2HardeningTests(TestCase):
         self.assertContains(manifest, "DicomFlow")
         email_html = render_branded_email_html("Test Subject", "Hello resident")
         self.assertIn("DicomFlow", email_html)
+
+    def test_staff_email_credentials_and_messaging_portal_responsive(self):
+        from django.core import mail
+
+        self.client.force_login(self.owner)
+        mail.outbox.clear()
+
+        # Create staff with send_credentials_email=on
+        resp = self.client.post(
+            reverse("hostels:create_staff"),
+            {
+                "full_name": "Ama Staff",
+                "email": "amastaff@p2.test",
+                "password": "Str0ng!Password#2026",
+                "role": User.Role.SECRETARY,
+                "send_credentials_email": "on",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["amastaff@p2.test"])
+        self.assertIn("Str0ng!Password#2026", mail.outbox[0].body)
+        self.assertEqual(len(mail.outbox[0].alternatives), 1)
+
+        # One-click Auto-Generate & Email Credentials
+        staff_user = User.objects.get(email="amastaff@p2.test")
+        mail.outbox.clear()
+        resp2 = self.client.post(reverse("hostels:email_staff_credentials", args=[staff_user.pk]))
+        self.assertEqual(resp2.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Temporary Password:", mail.outbox[0].body)
+
+        # Messaging portal renders bounded responsive layout
+        msg_resp = self.client.get(reverse("notifications:messages"))
+        self.assertEqual(msg_resp.status_code, 200)
+        self.assertContains(msg_resp, "min-h-0 overflow-hidden")

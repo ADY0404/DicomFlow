@@ -371,6 +371,50 @@ def staff_rbac_view(request):
     )
 
 
+def _send_staff_credentials_email(request, staff: User, plain_password: str, *, is_reset: bool = False) -> bool:
+    if not staff.email:
+        return False
+    from .models import SiteConfiguration
+
+    brand = (SiteConfiguration.get_solo().site_name or "HostelFlow").strip()
+    login_url = request.build_absolute_uri(reverse("login"))
+    subject = (
+        f"Your {brand} Staff Password Was Reset"
+        if is_reset
+        else f"Welcome to {brand} - Your Staff Login Credentials"
+    )
+    intro = (
+        "Your staff password has been updated by an administrator."
+        if is_reset
+        else "A staff account has been created for you."
+    )
+    message = (
+        f"Hello {staff.full_name},\n\n"
+        f"{intro}\n\n"
+        f"Role: {staff.get_role_display()}\n"
+        f"Username: @{staff.username}\n"
+        f"Email: {staff.email}\n"
+        f"Temporary Password: {plain_password}\n\n"
+        f"Sign in to the Staff Portal: {login_url}\n\n"
+        "You will be prompted to set your own password after signing in.\n\n"
+        f"Thank you,\n{brand} Administration"
+    )
+    try:
+        sent = send_mail(
+            subject=subject,
+            message=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[staff.email],
+            fail_silently=False,
+            category="PORTAL ACCESS",
+            cta_url=login_url,
+            cta_label="Sign In to Staff Portal",
+        )
+        return bool(sent)
+    except Exception:
+        return False
+
+
 @capability_required("can_manage_system")
 @require_POST
 def create_staff_view(request):
@@ -380,6 +424,7 @@ def create_staff_view(request):
     phone = request.POST.get("phone", "").strip()
     password = request.POST.get("password", "")
     role = request.POST.get("role", User.Role.SUPERVISOR)
+    send_email_flag = request.POST.get("send_credentials_email") == "on"
 
     if not full_name or not email or len(password) < 8:
         messages.error(request, "Full name, valid email, and a password (min 8 characters) are required.")
@@ -413,13 +458,17 @@ def create_staff_view(request):
         full_name=full_name,
         phone_e164=phone,
         role=role,
-        is_staff=(role == User.Role.ADMIN),
+        is_staff=(role in (User.Role.ADMIN, User.Role.OWNER)),
         must_change_password=True,
     )
-    messages.success(
-        request,
-        f"Created {role.replace('_', ' ').title()} account for {full_name} (username: @{created.username}).",
-    )
+    msg = f"Created {role.replace('_', ' ').title()} account for {full_name} (username: @{created.username})."
+    if send_email_flag:
+        if _send_staff_credentials_email(request, created, password, is_reset=False):
+            msg += f" Credentials emailed to {created.email}."
+        else:
+            messages.warning(request, f"Account created, but credentials email could not be sent to {created.email}.")
+            return _rbac_redirect(request)
+    messages.success(request, msg)
     return _rbac_redirect(request)
 
 
@@ -433,6 +482,7 @@ def reset_staff_password_view(request, pk):
         messages.error(request, "You cannot reset your own password from staff management.")
         return _rbac_redirect(request)
     new_password = request.POST.get("new_password", "")
+    send_email_flag = request.POST.get("send_credentials_email") == "on"
     if len(new_password) < 8:
         messages.error(request, "New password must be at least 8 characters.")
         return _rbac_redirect(request)
@@ -442,8 +492,45 @@ def reset_staff_password_view(request, pk):
         messages.error(request, " ".join(exc.messages))
         return _rbac_redirect(request)
     staff.set_password(new_password)
-    staff.save(update_fields=["password"])
-    messages.success(request, f"Password reset successfully for {staff.full_name}.")
+    staff.must_change_password = True
+    staff.save(update_fields=["password", "must_change_password"])
+    msg = f"Password reset successfully for {staff.full_name}."
+    if send_email_flag:
+        if _send_staff_credentials_email(request, staff, new_password, is_reset=True):
+            msg += f" New credentials emailed to {staff.email}."
+        else:
+            messages.warning(request, f"Password reset, but credentials email could not be sent to {staff.email}.")
+            return _rbac_redirect(request)
+    messages.success(request, msg)
+    return _rbac_redirect(request)
+
+
+@capability_required("can_manage_system")
+@require_POST
+def email_staff_credentials_view(request, pk):
+    """One-click generate a temporary password and email staff login credentials."""
+    import secrets
+
+    staff = get_object_or_404(User, pk=pk)
+    if staff.is_owner and not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can email credentials for Admin/Owner accounts.")
+    if staff.pk == request.user.pk:
+        messages.error(request, "You cannot reset your own credentials from staff management.")
+        return _rbac_redirect(request)
+    if not staff.email:
+        messages.error(request, f"{staff.full_name} does not have an email address on file.")
+        return _rbac_redirect(request)
+
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$"
+    temp_password = "Hf" + "".join(secrets.choice(alphabet) for _ in range(10)) + "9!"
+    staff.set_password(temp_password)
+    staff.must_change_password = True
+    staff.save(update_fields=["password", "must_change_password"])
+
+    if _send_staff_credentials_email(request, staff, temp_password, is_reset=True):
+        messages.success(request, f"Temporary password generated and login credentials emailed to {staff.email}.")
+    else:
+        messages.error(request, f"Could not send credentials email to {staff.email}. Check your Brevo settings.")
     return _rbac_redirect(request)
 
 

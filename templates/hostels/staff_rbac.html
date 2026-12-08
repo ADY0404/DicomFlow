@@ -237,6 +237,10 @@
                       </button>
                     </div>
                   </div>
+                  <label class="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" name="send_credentials_email" checked class="accent-teal-700">
+                    <span>Email new credentials to {{ u.email }}</span>
+                  </label>
                   <div class="flex items-center gap-2">
                     <button type="button" onclick="generateStrongPassword('staff-pw-{{ u.pk }}')" class="hf-btn-secondary h-9 px-3 text-xs flex-1">
                       <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
@@ -244,6 +248,14 @@
                     </button>
                     <button type="submit" class="hf-btn-dark h-9 px-4 text-xs flex-1">Reset Password</button>
                   </div>
+                </form>
+                <form method="post" action="{% url 'hostels:email_staff_credentials' u.pk %}" class="pt-2 border-t border-slate-100">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{% url 'hostels:staff_rbac' %}">
+                  <button type="submit" class="hf-btn-secondary h-9 w-full text-xs">
+                    <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+                    <span>Auto-Generate &amp; Email Credentials</span>
+                  </button>
                 </form>
               </div>
             {% endif %}
@@ -384,6 +396,10 @@
               </button>
             </div>
           </div>
+          <label class="flex items-center gap-2 text-xs font-medium text-slate-700 pt-1">
+            <input type="checkbox" name="send_credentials_email" checked class="accent-teal-700">
+            <span>Email login credentials to this staff member</span>
+          </label>
         </div>
       </div>
 
