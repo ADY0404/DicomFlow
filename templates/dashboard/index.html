@@ -28,110 +28,96 @@
   </div>
 
   {% if show_finance %}
-  <!-- Financial KPI Cards (Owner & Finance Officer only) -->
-  <section class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Total Billed (Rent + Deposits + Damages)</p>
-        <span class="p-1.5 rounded-md bg-slate-100 text-slate-700"><i data-lucide="banknote" class="w-4 h-4"></i></span>
+  <!-- Unified Executive Metric Strip (Owner & Finance Officer) -->
+  <section class="hf-card overflow-hidden">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:gap-px bg-slate-200 dark:bg-slate-800">
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Billed</p>
+        <p class="font-display text-2xl font-bold text-slate-900 tabular-nums mt-1.5">GH₵ {{ total_expected|floatformat:2|intcomma }}</p>
+        <p class="text-xs text-slate-500 tabular-nums mt-1">
+          Rent GH₵ {{ total_rent_expected|floatformat:0|intcomma }} · Dep GH₵ {{ total_deposit_billed|floatformat:0|intcomma }}{% if total_damage_billed > 0 %} · Dmg GH₵ {{ total_damage_billed|floatformat:0|intcomma }}{% endif %}
+        </p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-2">GH₵ {{ total_expected|floatformat:2|intcomma }}</p>
-      <p class="text-xs text-slate-500 tabular-nums mt-1">
-        Rent: GH₵ {{ total_rent_expected|floatformat:0|intcomma }} · Deposits: GH₵ {{ total_deposit_billed|floatformat:0|intcomma }}{% if total_damage_billed > 0 %} · Damages: GH₵ {{ total_damage_billed|floatformat:0|intcomma }}{% endif %}
-      </p>
-    </div>
 
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Total Cash Collected ({{ collection_rate }}%)</p>
-        <span class="p-1.5 rounded-md bg-emerald-50 text-emerald-700"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Cash Collected</p>
+          <span class="text-xs font-bold text-emerald-700 tabular-nums">{{ collection_rate }}%</span>
+        </div>
+        <p class="font-display text-2xl font-bold text-emerald-700 tabular-nums mt-1.5">GH₵ {{ total_paid|floatformat:2|intcomma }}</p>
+        <p class="text-xs text-slate-500 tabular-nums mt-1">
+          Rent GH₵ {{ total_rent_paid|floatformat:0|intcomma }} · Dep GH₵ {{ total_deposit_collected|floatformat:0|intcomma }}
+        </p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums mt-2">GH₵ {{ total_paid|floatformat:2|intcomma }}</p>
-      <p class="text-xs text-slate-500 tabular-nums mt-1">
-        Rent: GH₵ {{ total_rent_paid|floatformat:0|intcomma }} · Deposits: GH₵ {{ total_deposit_collected|floatformat:0|intcomma }}
-      </p>
-    </div>
 
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Total Outstanding ({{ debtor_count }} Debtors)</p>
-        <span class="p-1.5 rounded-md bg-red-50 text-red-700"><i data-lucide="clock" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Outstanding</p>
+          <span class="text-xs font-semibold text-red-700 tabular-nums">{{ debtor_count }} debtor{{ debtor_count|pluralize }}</span>
+        </div>
+        <p class="font-display text-2xl font-bold text-red-700 tabular-nums mt-1.5">GH₵ {{ total_owed|floatformat:2|intcomma }}</p>
+        {% if total_damage_owed > 0 %}
+          <p class="text-xs text-amber-800 tabular-nums mt-1">Includes GH₵ {{ total_damage_owed|floatformat:2|intcomma }} inspection bills</p>
+        {% else %}
+          <p class="text-xs text-slate-500 mt-1">Unpaid rent and fees</p>
+        {% endif %}
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-red-700 tabular-nums mt-2">GH₵ {{ total_owed|floatformat:2|intcomma }}</p>
-      {% if total_damage_owed > 0 %}
-        <p class="text-xs text-amber-800 tabular-nums mt-1">Includes GH₵ {{ total_damage_owed|floatformat:2|intcomma }} inspection bills</p>
-      {% endif %}
-    </div>
 
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Hostel Expenses</p>
-        <span class="p-1.5 rounded-md bg-amber-50 text-amber-700"><i data-lucide="trending-down" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Hostel Expenses</p>
+        <p class="font-display text-2xl font-bold text-slate-900 tabular-nums mt-1.5">GH₵ {{ total_expenses|floatformat:2|intcomma }}</p>
+        <p class="text-xs text-slate-500 mt-1">Recorded operating costs</p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-2">GH₵ {{ total_expenses|floatformat:2|intcomma }}</p>
-    </div>
 
-    <div class="bg-teal-50/60 dark:bg-teal-950/30 border border-slate-200 border-t-2 border-t-teal-700 dark:border-t-teal-400 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Net Cash Flow</p>
-        <span class="p-1.5 rounded-md bg-teal-100/80 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 border-l-2 border-l-teal-700">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Net Cash Flow</p>
+        <p class="font-display text-2xl font-bold tabular-nums mt-1.5 {% if net_cash_flow >= 0 %}text-emerald-700{% else %}text-red-700{% endif %}">
+          GH₵ {{ net_cash_flow|floatformat:2|intcomma }}
+        </p>
+        <p class="text-xs text-slate-500 tabular-nums mt-1">Operating Profit: GH₵ {{ net_profit|floatformat:2|intcomma }}</p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold tabular-nums mt-2 {% if net_cash_flow >= 0 %}text-emerald-700 dark:text-emerald-400{% else %}text-red-700 dark:text-red-400{% endif %}">
-        GH₵ {{ net_cash_flow|floatformat:2|intcomma }}
-      </p>
-      <p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-1">Net Operating Profit: GH₵ {{ net_profit|floatformat:2|intcomma }}</p>
-    </div>
 
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Deposits Held</p>
-        <span class="p-1.5 rounded-md bg-teal-50 text-teal-700"><i data-lucide="shield" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Deposits Held</p>
+        <p class="font-display text-2xl font-bold text-teal-700 tabular-nums mt-1.5">GH₵ {{ total_deposits|floatformat:2|intcomma }}</p>
+        <p class="text-xs text-slate-500 tabular-nums mt-1">Refunded: GH₵ {{ refunded_deposits_total|floatformat:2|intcomma }}</p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-teal-700 tabular-nums mt-2">GH₵ {{ total_deposits|floatformat:2|intcomma }}</p>
-      <p class="text-xs text-slate-500 tabular-nums mt-1">Refunded: GH₵ {{ refunded_deposits_total|floatformat:2|intcomma }}</p>
     </div>
   </section>
   {% else %}
-  <!-- Role-Shaped Operational KPI Cards (Secretary, Supervisor, Caretaker - no financial figures) -->
-  <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Occupancy ({{ occupancy_pct }}%)</p>
-        <span class="p-1.5 rounded-md bg-teal-50 text-teal-700"><i data-lucide="door-open" class="w-4 h-4"></i></span>
+  <!-- Unified Operational Metric Strip (Non-Finance Roles) -->
+  <section class="hf-card overflow-hidden">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 dark:bg-slate-800">
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Occupancy</p>
+          <span class="text-xs font-bold text-teal-700 tabular-nums">{{ occupancy_pct }}%</span>
+        </div>
+        <p class="font-display text-2xl font-bold text-slate-900 tabular-nums mt-1.5">{{ total_occupied }} / {{ total_capacity }}</p>
+        <p class="text-xs text-slate-500 tabular-nums mt-1">{{ total_vacancies }} vacant · {{ total_rooms }} room{{ total_rooms|pluralize }}</p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-2">{{ total_occupied }} / {{ total_capacity }}</p>
-      <p class="text-xs text-slate-500 tabular-nums mt-1">{{ total_vacancies }} vacant bed{{ total_vacancies|pluralize }} across {{ total_rooms }} room{{ total_rooms|pluralize }}</p>
-    </div>
 
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Pending Registrations</p>
-        <span class="p-1.5 rounded-md bg-blue-50 text-blue-700"><i data-lucide="user-check" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pending Registrations</p>
+        <p class="font-display text-2xl font-bold text-slate-900 tabular-nums mt-1.5">{{ unconfirmed_count }}</p>
+        <p class="text-xs text-slate-500 mt-1">Awaiting confirmation</p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-2">{{ unconfirmed_count }}</p>
-      <p class="text-xs text-slate-500 mt-1">Awaiting staff confirmation</p>
-    </div>
 
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Pending Renewals</p>
-        <span class="p-1.5 rounded-md bg-amber-50 text-amber-700"><i data-lucide="refresh-cw" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pending Renewals</p>
+        <p class="font-display text-2xl font-bold text-slate-900 tabular-nums mt-1.5">{{ pending_renewals_count }}</p>
+        <p class="text-xs text-slate-500 mt-1">{{ expiring_count }} expiring in 14d</p>
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-2">{{ pending_renewals_count }}</p>
-      <p class="text-xs text-slate-500 mt-1">{{ expiring_count }} lease{{ expiring_count|pluralize }} expiring within 14d</p>
-    </div>
 
-    <div class="bg-white border border-slate-200 rounded-lg p-4">
-      <div class="flex items-center justify-between">
-        <p class="text-xs font-semibold text-slate-500">Open Maintenance Tickets</p>
-        <span class="p-1.5 rounded-md bg-red-50 text-red-700"><i data-lucide="wrench" class="w-4 h-4"></i></span>
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Open Maintenance</p>
+        <p class="font-display text-2xl font-bold text-slate-900 tabular-nums mt-1.5">{{ open_tickets_count }}</p>
+        {% if request.user.can_manage_comms %}
+          <p class="text-xs text-slate-500 mt-1">{{ open_secretary_tasks_count }} follow-up task{{ open_secretary_tasks_count|pluralize }}</p>
+        {% else %}
+          <p class="text-xs text-slate-500 mt-1">{{ over_capacity_count }} over capacity</p>
+        {% endif %}
       </div>
-      <p class="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-2">{{ open_tickets_count }}</p>
-      {% if request.user.can_manage_comms %}
-        <p class="text-xs text-slate-500 mt-1">{{ open_secretary_tasks_count }} open follow-up task{{ open_secretary_tasks_count|pluralize }}</p>
-      {% else %}
-        <p class="text-xs text-slate-500 mt-1">{{ over_capacity_count }} room{{ over_capacity_count|pluralize }} over capacity</p>
-      {% endif %}
     </div>
   </section>
   {% endif %}
@@ -206,69 +192,67 @@
     </section>
   {% endif %}
 
-  <!-- Expected vs Collected Chart -->
-  <section class="bg-white border border-slate-200 rounded-lg p-5">
-    <div class="flex items-center gap-2 mb-4">
-      <i data-lucide="bar-chart-3" class="w-5 h-5 text-teal-700"></i>
-      <h2 class="font-display font-bold text-slate-900">Expected vs. Collected Rent by Hostel (GH₵)</h2>
-    </div>
-    <div class="h-64">
-      <canvas id="hostelChart"></canvas>
-    </div>
-  </section>
-
-  <!-- Per-Hostel Breakdown Table -->
-  <section class="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <i data-lucide="building-2" class="w-5 h-5 text-teal-700"></i>
-        <h2 class="font-display font-bold text-slate-900">Per-Hostel Financial Breakdown</h2>
+  <!-- Chart + Per-Hostel Breakdown (Balanced 2-column on wide screens, stacked on tablet/mobile) -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <section class="xl:col-span-5 hf-card p-5">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <h2 class="font-display font-bold text-sm text-slate-900">Expected vs. Collected (GH₵)</h2>
+        <span class="text-[11px] font-semibold text-slate-500">By hostel</span>
       </div>
-      <a href="{% url 'payments:expenses' %}" class="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:underline">
-        <span>Manage Expenses</span>
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-      </a>
-    </div>
-    <div class="overflow-x-auto">
-      <table class="rt w-full text-sm text-left">
-        <thead class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-          <tr>
-            <th class="py-2.5 pr-3">Hostel</th>
-            <th class="py-2.5 px-2 text-right">Tenants</th>
-            <th class="py-2.5 px-2 text-right">Debtors</th>
-            <th class="py-2.5 px-2 text-right">Expected</th>
-            <th class="py-2.5 px-2 text-right">Collected</th>
-            <th class="py-2.5 px-2 text-right">Owed</th>
-            <th class="py-2.5 px-2 text-right hidden xl:table-cell">Expenses</th>
-            <th class="py-2.5 pl-2 text-right">Net Profit</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100 tabular-nums">
-          {% for b in hostel_stats %}
-            <tr class="hover:bg-slate-50 transition-colors">
-              <td data-label="Hostel" class="py-3 pr-3 font-bold text-slate-900">
-                <a href="{% url 'tenants:list' %}?hostel={{ b.hostel.id }}" class="hover:text-teal-700">
-                  {{ b.hostel.name }}
-                </a>
-                <div class="text-xs font-medium text-slate-500">
-                  {% if b.hostel.has_multiple_floors %}Ground and First{% else %}Single Level{% endif %} · {{ b.collection_rate }}% collected
-                </div>
-              </td>
-              <td data-label="Tenants" class="py-3 px-2 text-right font-medium">{{ b.tenant_count }}</td>
-              <td data-label="Debtors" class="py-3 px-2 text-right {% if b.debtor_count > 0 %}text-red-700 font-bold{% endif %}">{{ b.debtor_count }}</td>
-              <td data-label="Expected" class="py-3 px-2 text-right">GH₵ {{ b.expected|floatformat:2|intcomma }}</td>
-              <td data-label="Collected" class="py-3 px-2 text-right text-emerald-700 font-semibold">GH₵ {{ b.paid|floatformat:2|intcomma }}</td>
-              <td data-label="Owed" class="py-3 px-2 text-right text-red-700 font-bold">GH₵ {{ b.owed|floatformat:2|intcomma }}</td>
-              <td data-label="Expenses" class="py-3 px-2 text-right text-slate-600 hidden xl:table-cell">GH₵ {{ b.expenses|floatformat:2|intcomma }}</td>
-              <td data-label="Net Profit" class="py-3 pl-2 text-right font-display font-bold {% if b.net_profit >= 0 %}text-emerald-700{% else %}text-red-700{% endif %}">
-                GH₵ {{ b.net_profit|floatformat:2|intcomma }}
-              </td>
+      <div class="h-64">
+        <canvas id="hostelChart"></canvas>
+      </div>
+    </section>
+
+    <section class="xl:col-span-7 hf-card p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-display font-bold text-sm text-slate-900">Per-Hostel Financial Breakdown</h2>
+        <a href="{% url 'payments:expenses' %}" class="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:underline shrink-0">
+          <span>Manage Expenses</span>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        </a>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="rt w-full text-sm text-left">
+          <thead class="text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 pr-3">Hostel</th>
+              <th class="py-2.5 px-2 text-right">Tenants</th>
+              <th class="py-2.5 px-2 text-right">Debtors</th>
+              <th class="py-2.5 px-2 text-right">Expected</th>
+              <th class="py-2.5 px-2 text-right">Collected</th>
+              <th class="py-2.5 px-2 text-right">Owed</th>
+              <th class="py-2.5 px-2 text-right hidden 2xl:table-cell">Expenses</th>
+              <th class="py-2.5 pl-2 text-right">Net Profit</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
+          </thead>
+          <tbody class="divide-y divide-slate-100 tabular-nums">
+            {% for b in hostel_stats %}
+              <tr class="hover:bg-slate-50 transition-colors">
+                <td data-label="Hostel" class="py-3 pr-3 font-bold text-slate-900">
+                  <a href="{% url 'tenants:list' %}?hostel={{ b.hostel.id }}" class="hover:text-teal-700">
+                    {{ b.hostel.name }}
+                  </a>
+                  <div class="text-xs font-medium text-slate-500">
+                    {% if b.hostel.has_multiple_floors %}Ground and First{% else %}Single Level{% endif %} · {{ b.collection_rate }}% collected
+                  </div>
+                </td>
+                <td data-label="Tenants" class="py-3 px-2 text-right font-medium">{{ b.tenant_count }}</td>
+                <td data-label="Debtors" class="py-3 px-2 text-right {% if b.debtor_count > 0 %}text-red-700 font-bold{% endif %}">{{ b.debtor_count }}</td>
+                <td data-label="Expected" class="py-3 px-2 text-right">GH₵ {{ b.expected|floatformat:2|intcomma }}</td>
+                <td data-label="Collected" class="py-3 px-2 text-right text-emerald-700 font-semibold">GH₵ {{ b.paid|floatformat:2|intcomma }}</td>
+                <td data-label="Owed" class="py-3 px-2 text-right text-red-700 font-bold">GH₵ {{ b.owed|floatformat:2|intcomma }}</td>
+                <td data-label="Expenses" class="py-3 px-2 text-right text-slate-600 hidden 2xl:table-cell">GH₵ {{ b.expenses|floatformat:2|intcomma }}</td>
+                <td data-label="Net Profit" class="py-3 pl-2 text-right font-display font-bold {% if b.net_profit >= 0 %}text-emerald-700{% else %}text-red-700{% endif %}">
+                  GH₵ {{ b.net_profit|floatformat:2|intcomma }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
   {% else %}
   <!-- Per-Hostel Occupancy & Operations Table (Non-Finance Roles) -->
   <section class="bg-white border border-slate-200 rounded-lg p-5 space-y-4">

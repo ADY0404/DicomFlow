@@ -8,9 +8,9 @@
       <h1 class="font-display text-2xl font-bold text-slate-900">Rooms and Occupancy</h1>
       <p class="text-xs text-slate-500 mt-0.5">Live bed capacity, open spaces, and per-person rent across hostels</p>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <form method="get">
-        <select name="hostel" onchange="this.form.submit()" class="hf-input w-48">
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      <form method="get" class="flex-1 sm:flex-initial">
+        <select name="hostel" onchange="this.form.submit()" class="hf-input w-full sm:w-48">
           <option value="">All Hostels</option>
           {% for h in hostels %}
             <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>

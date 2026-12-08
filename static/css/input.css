@@ -3,14 +3,14 @@
 @tailwind utilities;
 
 :root {
-  --bg: #F6F8FA;
+  --bg: #F8FAFC;
   --surface: #FFFFFF;
   --subtle: #F1F5F9;
   --border: #E2E8F0;
-  --control: #8190A6;
+  --control: #CBD5E1;
   --text: #0F172A;
   --text2: #475569;
-  --muted: #5B6B7F;
+  --muted: #64748B;
   --primary: #0F766E;
   --primary-hover: #115E59;
   --on-primary: #FFFFFF;
@@ -93,9 +93,14 @@ html.dark {
   main > *,
   section,
   article,
-  form {
+  form,
+  .grid > * {
     min-width: 0;
     max-width: 100%;
+  }
+
+  h1, h2, h3, .font-display {
+    letter-spacing: -0.02em;
   }
 
   /* Prevent iOS Safari / mobile browser auto-zoom when focusing inputs < 16px */

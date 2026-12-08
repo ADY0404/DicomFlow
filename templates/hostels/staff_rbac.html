@@ -9,10 +9,6 @@
       <p class="text-sm text-slate-500 mt-0.5">Manage staff accounts, reset credentials, and configure group or individual role-based permissions.</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" onclick="switchRbacTab('create')" class="hf-btn-primary h-9 px-3.5 text-xs">
-        <i data-lucide="user-plus" class="w-4 h-4"></i>
-        <span>Add New Staff</span>
-      </button>
       <a href="{% url 'hostels:settings' %}" class="hf-btn-secondary h-9 px-3.5 text-xs">
         <i data-lucide="settings" class="w-3.5 h-3.5"></i>
         <span>Hostel Settings</span>
@@ -20,45 +16,27 @@
     </div>
   </div>
 
-  <!-- Summary KPIs -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-    <div class="hf-card p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Total Staff</p>
-        <p class="font-display text-2xl font-bold text-slate-900 mt-0.5">{{ total_staff }}</p>
+  <!-- Unified Summary Metric Strip -->
+  <section class="hf-card overflow-hidden">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-slate-200 dark:bg-slate-800 tabular-nums">
+      <div class="bg-white dark:bg-slate-900 p-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Staff</p>
+        <p class="font-display text-2xl font-bold text-slate-900 mt-1">{{ total_staff }}</p>
       </div>
-      <span class="h-10 w-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-        <i data-lucide="users" class="w-5 h-5"></i>
-      </span>
-    </div>
-    <div class="hf-card p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Active Accounts</p>
-        <p class="font-display text-2xl font-bold text-emerald-700 mt-0.5">{{ active_staff }}</p>
+      <div class="bg-white dark:bg-slate-900 p-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Accounts</p>
+        <p class="font-display text-2xl font-bold text-emerald-700 mt-1">{{ active_staff }}</p>
       </div>
-      <span class="h-10 w-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-        <i data-lucide="user-check" class="w-5 h-5"></i>
-      </span>
-    </div>
-    <div class="hf-card p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Disabled Accounts</p>
-        <p class="font-display text-2xl font-bold {% if inactive_staff %}text-red-700{% else %}text-slate-600{% endif %} mt-0.5">{{ inactive_staff }}</p>
+      <div class="bg-white dark:bg-slate-900 p-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Disabled</p>
+        <p class="font-display text-2xl font-bold {% if inactive_staff %}text-red-700{% else %}text-slate-600{% endif %} mt-1">{{ inactive_staff }}</p>
       </div>
-      <span class="h-10 w-10 rounded-lg bg-red-50 text-red-700 flex items-center justify-center shrink-0">
-        <i data-lucide="user-x" class="w-5 h-5"></i>
-      </span>
-    </div>
-    <div class="hf-card p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Custom Overrides</p>
-        <p class="font-display text-2xl font-bold text-teal-700 mt-0.5">{{ override_staff }}</p>
+      <div class="bg-white dark:bg-slate-900 p-4">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Custom Overrides</p>
+        <p class="font-display text-2xl font-bold text-teal-700 mt-1">{{ override_staff }}</p>
       </div>
-      <span class="h-10 w-10 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
-        <i data-lucide="shield-check" class="w-5 h-5"></i>
-      </span>
     </div>
-  </div>
+  </section>
 
   <!-- Functional Section Switcher -->
   <div class="hf-card p-2.5 flex flex-wrap items-center gap-2">
@@ -187,7 +165,7 @@
               </div>
 
               {% if request.user.is_owner or not u.is_owner %}
-                <form method="post" action="{% url 'hostels:save_user_rbac' u.pk %}" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 items-end">
+                <form method="post" action="{% url 'hostels:save_user_rbac' u.pk %}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3 items-end">
                   {% csrf_token %}
                   <input type="hidden" name="next" value="{% url 'hostels:staff_rbac' %}">
                   <div class="col-span-2 sm:col-span-1">
@@ -249,12 +227,13 @@
                     <button type="submit" class="hf-btn-dark h-9 px-4 text-xs flex-1">Reset Password</button>
                   </div>
                 </form>
-                <form method="post" action="{% url 'hostels:email_staff_credentials' u.pk %}" class="pt-2 border-t border-slate-100">
+                <form method="post" action="{% url 'hostels:email_staff_credentials' u.pk %}" class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
                   {% csrf_token %}
                   <input type="hidden" name="next" value="{% url 'hostels:staff_rbac' %}">
-                  <button type="submit" class="hf-btn-secondary h-9 w-full text-xs">
+                  <span class="text-[11px] text-slate-500">Or send a one-click fresh password:</span>
+                  <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline shrink-0">
                     <i data-lucide="mail" class="w-3.5 h-3.5"></i>
-                    <span>Auto-Generate &amp; Email Credentials</span>
+                    <span>Quick Email Login</span>
                   </button>
                 </form>
               </div>

@@ -25,46 +25,29 @@
     </div>
   </div>
 
-  <!-- Quick Export Cards (Hidden on Print) -->
-  <section hx-boost="false" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
-    <div class="hf-card p-4 flex items-center justify-between gap-2">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Payments Ledger</p>
-        <p class="text-sm font-bold text-slate-900">Export Receipts</p>
+  <!-- Compact Unified Export Strip (Hidden on Print) -->
+  <section hx-boost="false" class="hf-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quick Exports</span>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50/70 overflow-hidden text-xs">
+        <span class="px-2.5 py-1.5 font-semibold text-slate-700">Receipts</span>
+        <a href="{% url 'payments:export' 'payments' 'csv' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700">CSV</a>
+        <a href="{% url 'payments:export' 'payments' 'xlsx' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-teal-700 hover:bg-teal-800 font-semibold text-white">XLSX</a>
       </div>
-      <div class="flex gap-1.5">
-        <a href="{% url 'payments:export' 'payments' 'csv' %}" download class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
-        <a href="{% url 'payments:export' 'payments' 'xlsx' %}" download class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
+      <div class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50/70 overflow-hidden text-xs">
+        <span class="px-2.5 py-1.5 font-semibold text-slate-700">Debtors</span>
+        <a href="{% url 'payments:export' 'debtors' 'csv' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700">CSV</a>
+        <a href="{% url 'payments:export' 'debtors' 'xlsx' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-teal-700 hover:bg-teal-800 font-semibold text-white">XLSX</a>
       </div>
-    </div>
-    <div class="hf-card p-4 flex items-center justify-between gap-2">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Outstanding Balances</p>
-        <p class="text-sm font-bold text-slate-900">Debtors Report</p>
+      <div class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50/70 overflow-hidden text-xs">
+        <span class="px-2.5 py-1.5 font-semibold text-slate-700">Expenses</span>
+        <a href="{% url 'payments:export' 'expenses' 'csv' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700">CSV</a>
+        <a href="{% url 'payments:export' 'expenses' 'xlsx' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-teal-700 hover:bg-teal-800 font-semibold text-white">XLSX</a>
       </div>
-      <div class="flex gap-1.5">
-        <a href="{% url 'payments:export' 'debtors' 'csv' %}" download class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
-        <a href="{% url 'payments:export' 'debtors' 'xlsx' %}" download class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
-      </div>
-    </div>
-    <div class="hf-card p-4 flex items-center justify-between gap-2">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Hostel Costs</p>
-        <p class="text-sm font-bold text-slate-900">Expenses Report</p>
-      </div>
-      <div class="flex gap-1.5">
-        <a href="{% url 'payments:export' 'expenses' 'csv' %}" download class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
-        <a href="{% url 'payments:export' 'expenses' 'xlsx' %}" download class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
-      </div>
-    </div>
-    <div class="hf-card p-4 flex items-center justify-between gap-2">
-      <div>
-        <p class="text-xs font-semibold text-slate-500">Rooms &amp; Beds</p>
-        <p class="text-sm font-bold text-slate-900">Occupancy Report</p>
-      </div>
-      <div class="flex gap-1.5">
-        <a href="{% url 'payments:export' 'occupancy' 'csv' %}" download class="hf-btn-secondary h-8 px-2.5 text-xs">CSV</a>
-        <a href="{% url 'payments:export' 'occupancy' 'xlsx' %}" download class="hf-btn-primary h-8 px-2.5 text-xs">XLSX</a>
+      <div class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50/70 overflow-hidden text-xs">
+        <span class="px-2.5 py-1.5 font-semibold text-slate-700">Occupancy</span>
+        <a href="{% url 'payments:export' 'occupancy' 'csv' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700">CSV</a>
+        <a href="{% url 'payments:export' 'occupancy' 'xlsx' %}" download class="px-2 py-1.5 border-l border-slate-200 bg-teal-700 hover:bg-teal-800 font-semibold text-white">XLSX</a>
       </div>
     </div>
   </section>

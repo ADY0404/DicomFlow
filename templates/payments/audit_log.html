@@ -18,7 +18,38 @@
     </form>
   </div>
 
-  <div class="hf-card overflow-hidden">
+  <!-- Mobile Card Layout (< 640px) -->
+  <div class="sm:hidden space-y-2.5 tabular-nums">
+    {% for entry in entries %}
+      <article class="hf-card p-4 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 space-y-1">
+            <span class="hf-badge bg-slate-100 text-slate-800 border-slate-200">{{ entry.get_action_display }}</span>
+            {% if entry.tenancy %}
+              <a href="{% url 'tenants:detail' entry.tenancy.pk %}" class="block font-semibold text-sm text-teal-700 hover:underline truncate">{{ entry.tenancy.full_name }}</a>
+            {% endif %}
+          </div>
+          <span class="font-display font-bold text-sm text-slate-900 shrink-0">
+            {% if entry.amount is not None %}GH₵ {{ entry.amount|floatformat:2|intcomma }}{% else %}-{% endif %}
+          </span>
+        </div>
+        {% if entry.reference or entry.details %}
+          <div class="text-xs text-slate-600">
+            {% if entry.reference %}<span class="font-mono font-semibold text-slate-800">{{ entry.reference }}</span>{% endif %}
+            {% if entry.details %}<p class="text-slate-500 mt-0.5">{{ entry.details }}</p>{% endif %}
+          </div>
+        {% endif %}
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <span>{% if entry.actor %}{{ entry.actor.full_name }}{% else %}System{% endif %}{% if entry.hostel %} · {{ entry.hostel.name }}{% endif %}</span>
+          <span>{{ entry.created_at|date:"d M Y, H:i" }}</span>
+        </div>
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No finance audit events recorded yet.</div>
+    {% endfor %}
+  </div>
+
+  <div class="hidden sm:block hf-card overflow-hidden">
     <div class="overflow-x-auto">
       <table class="w-full text-sm text-left">
         <thead>

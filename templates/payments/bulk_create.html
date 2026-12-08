@@ -33,22 +33,20 @@
       {% csrf_token %}
 
       <!-- Batch Controls -->
-      <div class="hf-card p-4 flex flex-wrap items-end justify-between gap-4">
-        <div class="flex flex-wrap items-end gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Batch Payment Date</label>
-            <input type="date" name="payment_date" value="{{ today|date:'Y-m-d' }}" required class="hf-input w-44">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Set All Methods To</label>
-            <select id="default-method" onchange="applyDefaultMethod(this.value)" class="hf-input w-44">
-              {% for val, label in methods %}
-                <option value="{{ val }}" {% if val == 'MOMO' %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
+      <div class="hf-card p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+        <div>
+          <label class="hf-label">Batch Payment Date</label>
+          <input type="date" name="payment_date" value="{{ today|date:'Y-m-d' }}" required class="hf-input">
         </div>
-        <div class="text-right tabular-nums">
+        <div>
+          <label class="hf-label">Set All Methods To</label>
+          <select id="default-method" onchange="applyDefaultMethod(this.value)" class="hf-input">
+            {% for val, label in methods %}
+              <option value="{{ val }}" {% if val == 'MOMO' %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sm:text-right tabular-nums pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
           <p class="text-xs text-slate-500">Batch Total (<span id="batch-count">0</span> rows)</p>
           <p id="batch-total" class="font-display text-xl font-bold text-teal-700">GH₵ 0.00</p>
         </div>
@@ -57,7 +55,7 @@
       <!-- Responsive Bulk Entry Table -->
       <div class="hf-card overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
+          <table class="w-full min-w-[680px] text-sm text-left">
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th class="py-3 px-4">Tenant &amp; Room</th>

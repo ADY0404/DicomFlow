@@ -16,18 +16,18 @@
   </div>
 
   <!-- Filter Bar -->
-  <form method="get" class="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap gap-2 print:hidden">
-    <select name="month" onchange="this.form.submit()" class="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+  <form method="get" class="hf-card p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 print:hidden">
+    <select name="month" onchange="this.form.submit()" class="hf-input">
       {% for num, label in months %}
         <option value="{{ num }}" {% if month == num %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <select name="year" onchange="this.form.submit()" class="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+    <select name="year" onchange="this.form.submit()" class="hf-input">
       {% for y in years %}
         <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
       {% endfor %}
     </select>
-    <select name="hostel" onchange="this.form.submit()" class="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+    <select name="hostel" onchange="this.form.submit()" class="hf-input">
       <option value="">All Hostels</option>
       {% for h in hostels %}
         <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
@@ -36,15 +36,15 @@
   </form>
 
   <!-- Printable Statement Sheet (Always White Paper) -->
-  <div class="hf-report-sheet bg-white border border-slate-200 rounded-lg p-6 space-y-6">
-    <div class="border-b border-slate-200 pb-4 flex flex-wrap justify-between gap-2">
+  <div class="hf-report-sheet bg-white border border-slate-200 rounded-lg p-4 sm:p-6 space-y-6">
+    <div class="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
       <div>
         <p class="text-xs font-bold uppercase tracking-widest text-teal-700">{{ site_config.site_name|default:"HostelFlow" }} Accounting Summary</p>
         <h2 class="font-display text-xl font-bold text-slate-900 mt-1">
           {{ month_label }} ({% if selected_hostel %}{{ selected_hostel.name }}{% else %}All Hostels{% endif %})
         </h2>
       </div>
-      <div class="text-right tabular-nums">
+      <div class="sm:text-right tabular-nums">
         <p class="text-xs text-slate-500">Net Cash Flow</p>
         <p class="font-display text-2xl font-bold {% if net_cash_flow >= 0 %}text-emerald-700{% else %}text-red-700{% endif %}">
           GH₵ {{ net_cash_flow|floatformat:2|intcomma }}

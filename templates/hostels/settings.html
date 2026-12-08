@@ -9,10 +9,6 @@
       <p class="text-xs text-slate-500 mt-0.5">Configure hostels, default security deposits, and add single or bulk rooms.</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <a href="{% url 'hostels:staff_rbac' %}" class="hf-btn-secondary">
-        <i data-lucide="shield-check" class="w-4 h-4"></i>
-        <span>Staff &amp; RBAC</span>
-      </a>
       <a href="{% url 'hostels:rooms' %}" class="hf-btn-secondary">
         <i data-lucide="door-open" class="w-4 h-4"></i>
         <span>View All Rooms ({{ rooms.count }})</span>

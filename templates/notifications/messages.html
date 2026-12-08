@@ -5,14 +5,14 @@
 <div class="min-h-[100dvh] bg-[#f6f8fa] flex flex-col overflow-x-clip">
   <header class="bg-white border-b border-slate-200 sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
     <div class="max-w-4xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
-      <a href="{% url 'tenants:portal' %}" class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2 min-w-0">
         <span class="inline-flex h-8 w-8 items-center justify-center rounded-md bg-teal-700 text-white shrink-0">
-          <i data-lucide="building-2" class="w-4 h-4"></i>
+          <i data-lucide="message-square" class="w-4 h-4"></i>
         </span>
-        <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">{{ site_config.site_name|default:"HostelFlow" }} Portal</span>
-      </a>
+        <span class="font-display font-bold text-slate-900 text-sm sm:text-base truncate">{{ site_config.site_name|default:"HostelFlow" }} Messages</span>
+      </div>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <a href="{% url 'tenants:portal' %}" class="hf-btn-secondary h-8 px-2.5 sm:px-3 text-xs">Portal</a>
+        <a href="{% url 'tenants:portal' %}" class="hf-btn-secondary h-8 px-2.5 sm:px-3 text-xs">Back to Portal</a>
         <a href="{% url 'notifications:my_activity' %}" class="hf-btn-secondary h-8 px-2.5 sm:px-3 text-xs">Activity</a>
       </div>
     </div>

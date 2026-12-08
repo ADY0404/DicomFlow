@@ -5,7 +5,7 @@
       <!-- Clean Full-Width Rectangular Debtor Card -->
       <article class="hf-card hf-card-container px-4 sm:px-5 py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 hover:border-teal-600/50 transition-colors">
         <!-- Left: Avatar, Name, Room & Badges -->
-        <div class="flex items-center gap-3.5 min-w-0 lg:w-[34%] shrink-0">
+        <div class="flex items-center gap-3.5 min-w-0 xl:w-[34%] shrink-0">
           {% if t.profile_picture %}
             <img src="{{ t.profile_picture.url }}" alt="{{ t.full_name }}"
                  class="h-11 w-11 rounded-md object-cover border border-slate-200 shrink-0">
@@ -42,7 +42,7 @@
         </div>
 
         <!-- Center: Horizontal Financial Bar -->
-        <div class="flex-1 min-w-0 lg:px-4 lg:border-x border-slate-200 space-y-2 tabular-nums">
+        <div class="flex-1 min-w-0 xl:px-4 xl:border-x border-slate-200 space-y-2 tabular-nums">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="text-slate-600">
               Paid <strong class="text-slate-900">GH₵ {{ t.amount_paid|floatformat:2|intcomma }}</strong> / GH₵ {{ t.amount_due|floatformat:2|intcomma }}
@@ -68,7 +68,7 @@
         </div>
 
         <!-- Right: Touch-Friendly Action Row -->
-        <div class="flex flex-wrap items-center lg:justify-end gap-2 shrink-0">
+        <div class="flex flex-wrap items-center xl:justify-end gap-2 shrink-0">
           {% if request.user.role == 'FINANCE_OFFICER' or not request.user.can_manage_comms %}
             {% if t.balance > 0 or t.deposit_balance > 0 or t.damage_balance_total > 0 %}
               <form method="post" action="{% url 'tenants:reassign_secretary' t.pk %}">
