@@ -96,18 +96,20 @@
   <!-- Non-Destructive Content Skeleton Overlay (never mutates main DOM or corrupts browser Back history) -->
   <div id="hf-content-skeleton" class="hidden fixed inset-x-0 bottom-0 top-16 md:left-16 xl:left-64 z-20 bg-[#f6f8fa] dark:bg-slate-950 p-4 sm:p-6 overflow-y-auto print:hidden" aria-hidden="true"></div>
 
-  <!-- Role-Aware Live Update Toast -->
+  <!-- Role-Aware Live Update / Status Toast -->
   <div id="hf-live-toast" role="status" aria-live="polite" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
     <div class="flex items-start gap-3">
       <span class="mt-0.5 inline-flex h-7 w-7 rounded-md bg-teal-700 text-white items-center justify-center shrink-0">
         <i data-lucide="bell-ring" class="w-4 h-4"></i>
       </span>
       <div class="min-w-0 flex-1">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-teal-300">Live System Update</p>
+        <p id="hf-live-toast-heading" class="text-[11px] font-bold uppercase tracking-wider text-teal-300">Live System Update</p>
         <p id="hf-live-toast-text" class="text-xs text-slate-100 mt-0.5 leading-snug"></p>
         <div class="mt-2 flex items-center gap-2">
-          <a id="hf-live-toast-link" href="/dashboard/" class="px-2.5 py-1 rounded bg-teal-700 hover:bg-teal-600 text-[11px] font-semibold text-white">View</a>
-          <button type="button" onclick="window.location.reload()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200">Refresh</button>
+          <div id="hf-live-toast-actions" class="flex items-center gap-2">
+            <a id="hf-live-toast-link" href="/dashboard/" class="px-2.5 py-1 rounded bg-teal-700 hover:bg-teal-600 text-[11px] font-semibold text-white">View</a>
+            <button type="button" onclick="window.location.reload()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200">Refresh</button>
+          </div>
           <button type="button" onclick="document.getElementById('hf-live-toast').classList.add('hidden')" class="ml-auto text-[11px] text-slate-400 hover:text-white">Dismiss</button>
         </div>
       </div>
@@ -364,7 +366,7 @@
           const overlay = document.getElementById('hf-content-skeleton');
           const shell = document.getElementById('workspace-shell');
           if (!overlay || !shell) return;
-          overlay.innerHTML = '<div class="max-w-[1440px] mx-auto">' + buildPageSkeleton(targetPath || window.location.pathname) + '</div>';
+          overlay.innerHTML = '<div class="w-full">' + buildPageSkeleton(targetPath || window.location.pathname) + '</div>';
           overlay.classList.remove('hidden');
         }, 120);
       }
@@ -531,59 +533,94 @@
       };
 
       window.toggleWebPush = async function () {
+        if (!window.isSecureContext) {
+          showLiveToast({ heading: 'Push Alerts', title: 'Push notifications require HTTPS (or localhost). In-app live alerts remain active.', isNotice: true });
+          return;
+        }
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-          showLiveToast({ title: 'Push notifications are not supported on this browser. On iPhone, install {{ site_config.site_name|default:"HostelFlow" }} to your Home Screen first.', url: window.location.pathname });
+          showLiveToast({ heading: 'Push Alerts', title: 'Push notifications are not supported on this browser. On iPhone, install {{ site_config.site_name|default:"HostelFlow" }} to your Home Screen first.', isNotice: true });
           return;
         }
         if (Notification.permission === 'denied') {
           syncPushLabels('blocked');
-          showLiveToast({ title: 'Push notifications are blocked in your browser settings. Allow notifications for this site to re-enable them.', url: window.location.pathname });
+          showLiveToast({ heading: 'Push Alerts', title: 'Push notifications are blocked in your browser site settings. Allow notifications for this site to enable them.', isNotice: true });
           return;
         }
         try {
-          const reg = await navigator.serviceWorker.ready;
+          let reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+          if (!reg) {
+            reg = await navigator.serviceWorker.register('/sw.js');
+          }
+          reg = await navigator.serviceWorker.ready;
           const existing = await reg.pushManager.getSubscription();
           if (existing) {
             await fetch('/notifications/push/unsubscribe/', {
               method: 'POST',
+              credentials: 'same-origin',
               headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
               body: JSON.stringify({ endpoint: existing.endpoint }),
             });
             await existing.unsubscribe();
             syncPushLabels(false);
+            showLiveToast({ heading: 'Push Alerts', title: 'Background push alerts disabled for this device.', isNotice: true });
             return;
           }
-          if (!vapidPublicKey) {
+          const cleanKey = (vapidPublicKey || '').trim().replace(/^["']|["']$/g, '');
+          if (!cleanKey) {
             syncPushLabels(false);
-            showLiveToast({ title: 'Push alerts are not configured on the server yet (missing VAPID keys).', url: window.location.pathname });
+            showLiveToast({ heading: 'Push Alerts', title: 'Push alerts are not configured on the server yet (missing VAPID keys).', isNotice: true });
             return;
           }
           const perm = await Notification.requestPermission();
           if (perm === 'denied') {
             syncPushLabels('blocked');
-            showLiveToast({ title: 'Notifications were blocked. Enable them in your browser site settings to receive alerts.', url: window.location.pathname });
+            showLiveToast({ heading: 'Push Alerts', title: 'Notifications were blocked. Enable them in your browser site settings to receive alerts.', isNotice: true });
             return;
           }
           if (perm !== 'granted') return;
-          const sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-          });
+          const appServerKey = urlBase64ToUint8Array(cleanKey);
+          let sub;
+          try {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: appServerKey,
+            });
+          } catch (subErr) {
+            if (subErr && subErr.name === 'InvalidStateError') {
+              const stale = await reg.pushManager.getSubscription();
+              if (stale) await stale.unsubscribe().catch(() => {});
+              sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: appServerKey,
+              });
+            } else {
+              throw subErr;
+            }
+          }
           const resp = await fetch('/notifications/push/subscribe/', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
             body: JSON.stringify(sub.toJSON()),
           });
           if (!resp.ok) {
             await sub.unsubscribe().catch(() => {});
             syncPushLabels(false);
-            showLiveToast({ title: 'Could not save push subscription. Please try again.', url: window.location.pathname });
+            showLiveToast({ heading: 'Push Alerts', title: 'Could not save push subscription to the server. Please try again.', isNotice: true });
             return;
           }
           syncPushLabels(true);
+          showLiveToast({ heading: 'Push Alerts', title: 'Push alerts are now active on this device.', isNotice: true });
         } catch (err) {
           syncPushLabels(false);
-          showLiveToast({ title: 'Could not enable push alerts on this device.', url: window.location.pathname });
+          const msg = (err && (err.message || err.name)) ? String(err.message || err.name) : '';
+          let friendly = 'Could not enable background push on this browser. In-app live alerts and sound remain active.';
+          if (/push service error|AbortError/i.test(msg)) {
+            friendly = 'Your browser blocked Google/Mozilla push registration (common in Brave or Private/Incognito mode). Enable push services in browser settings, or use Chrome/Edge/Safari. In-app live alerts remain active.';
+          } else if (/NotAllowedError|denied/i.test(msg)) {
+            friendly = 'Notification permission was denied by your browser. Allow notifications in site settings to enable push alerts.';
+          }
+          showLiveToast({ heading: 'Push Alerts', title: friendly, isNotice: true });
         }
       };
 
@@ -624,16 +661,29 @@
         } catch (e) {}
       }
 
+      let toastTimer = null;
       function showLiveToast(ev) {
         const toast = document.getElementById('hf-live-toast');
+        const heading = document.getElementById('hf-live-toast-heading');
         const txt = document.getElementById('hf-live-toast-text');
         const lnk = document.getElementById('hf-live-toast-link');
-        if (!toast || !txt || !lnk || !ev) return;
+        const actions = document.getElementById('hf-live-toast-actions');
+        if (!toast || !txt || !ev) return;
+        if (heading) heading.textContent = ev.heading || 'Live System Update';
         txt.textContent = ev.title || 'New system update available.';
-        lnk.href = ev.url || '/dashboard/';
+        if (lnk && ev.url) lnk.href = ev.url;
+        if (actions) actions.classList.toggle('hidden', Boolean(ev.isNotice));
         toast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        if (ev.isNotice) {
+          toastTimer = setTimeout(() => toast.classList.add('hidden'), 7000);
+        }
         renderLucideIcons();
       }
+
+      document.querySelectorAll('[data-lite-label]').forEach((el) => {
+        el.textContent = document.documentElement.classList.contains('hf-data-lite') ? 'Data-Lite: On' : 'Data-Lite: Off';
+      });
 
       function updateBadges(msgs, alerts) {
         document.querySelectorAll('[data-unread-msg-badge]').forEach((el) => {

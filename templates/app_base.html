@@ -572,26 +572,6 @@
               </span>
             </div>
             <div class="py-1.5 text-xs font-medium">
-              {% if request.user.can_manage_system %}
-                {% if request.user.is_owner %}
-                  <a href="{% url 'payments:audit_log' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-                    <i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i>
-                    <span>Audit Log</span>
-                  </a>
-                {% endif %}
-                <a href="{% url 'hostels:settings' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-                  <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
-                  <span>Hostel Settings</span>
-                </a>
-              {% endif %}
-              <a href="{% url 'hostels:announcements' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-                <i data-lucide="megaphone" class="w-4 h-4 text-slate-400"></i>
-                <span>Notice Board</span>
-              </a>
-              <a href="{% url 'home' %}" class="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-                <i data-lucide="globe" class="w-4 h-4 text-slate-400"></i>
-                <span>Public Website</span>
-              </a>
               <button type="button" onclick="toggleNotifSound()" class="w-full flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-left">
                 <i data-lucide="volume-2" class="w-4 h-4 text-slate-400"></i>
                 <span data-sound-label>Sound: On</span>
@@ -645,7 +625,7 @@
     </header>
 
     {% if messages %}
-      <div class="max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 space-y-2 print:hidden">
+      <div class="w-full px-3 sm:px-6 lg:px-8 pt-4 space-y-2 print:hidden">
         {% for message in messages %}
           <div class="rounded-md px-4 py-3 text-sm font-medium border flex items-center gap-2.5
             {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800
@@ -658,7 +638,7 @@
       </div>
     {% endif %}
 
-    <main id="hf-main-area" class="max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex-1 min-w-0 print:p-0 print:max-w-none">
+    <main id="hf-main-area" class="w-full px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0 print:p-0">
       {% block content %}{% endblock %}
     </main>
   </div>

@@ -5,7 +5,7 @@
 <div class="min-h-[100dvh] flex flex-col bg-slate-50 overflow-x-clip">
   <!-- Sticky Header -->
   <header class="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div class="w-full px-4 sm:px-8 lg:px-12 xl:px-16 h-16 flex items-center justify-between gap-3">
       <a href="{% url 'home' %}" class="flex items-center gap-2.5 min-w-0">
         <span class="inline-flex h-9 w-9 items-center justify-center rounded-md bg-teal-700 text-white shrink-0">
           <i data-lucide="building-2" class="w-5 h-5"></i>
@@ -30,7 +30,7 @@
 
   <!-- Grounded Hero Section -->
   <section class="bg-slate-900 text-white border-b border-slate-800">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 grid lg:grid-cols-12 gap-8 items-center">
+    <div class="w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-10 sm:py-14 grid lg:grid-cols-12 gap-8 items-center">
       <div class="lg:col-span-7">
         <p class="text-xs font-bold uppercase tracking-widest text-teal-400">
           {{ site_config.hero_badge|default:"Accommodation Across" }} · {{ hostel_cards|length }} Hostels
@@ -88,7 +88,7 @@
   </section>
 
   <!-- Live Hostels & Availability -->
-  <section id="hostels" class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 space-y-5">
+  <section id="hostels" class="w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-10 space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <p class="text-xs font-bold uppercase tracking-widest text-teal-700">Properties</p>
@@ -147,7 +147,7 @@
 
   <!-- Registration Steps -->
   <section class="bg-white border-t border-slate-200 py-14">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+    <div class="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
       <div class="mb-6">
         <p class="text-xs font-bold uppercase tracking-widest text-teal-700">Process</p>
         <h2 class="font-display text-2xl font-bold text-slate-900 mt-1">How Tenancy Registration Works</h2>
@@ -180,7 +180,7 @@
 
   <!-- Footer with Privacy & Terms -->
   <footer class="mt-auto bg-slate-900 text-slate-400 py-8 border-t border-slate-800">
-    <div class="max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+    <div class="w-full px-4 sm:px-8 lg:px-12 xl:px-16 flex flex-wrap items-center justify-between gap-4 text-xs">
       <div class="flex items-center gap-2 text-white font-display font-bold text-sm">
         <i data-lucide="building-2" class="w-4 h-4 text-teal-400"></i>
         <span>{{ site_config.site_name|default:"HostelFlow" }}</span>
