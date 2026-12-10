@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=7">
   <script>
     (function () {
       try {
@@ -89,15 +89,15 @@
   <!-- Instant Top Navigation Progress Bar + Loading Pill -->
   <div id="hf-progress-bar" class="hf-progress-bar print:hidden" aria-hidden="true"></div>
   <div id="hf-loading-pill" role="status" aria-live="polite"
-       class="hidden fixed top-3 right-3 sm:right-6 z-[70] inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-900/95 text-white border border-teal-500/60 shadow-lg text-xs font-semibold print:hidden">
+       class="hidden fixed top-[calc(0.75rem+env(safe-area-inset-top))] right-3 sm:right-6 z-[70] inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-900/95 text-white border border-teal-500/60 shadow-lg text-xs font-semibold print:hidden">
     <span class="hf-spinner text-teal-400" aria-hidden="true"></span>
     <span id="hf-loading-pill-text">Loading...</span>
   </div>
   <!-- Non-Destructive Content Skeleton Overlay (never mutates main DOM or corrupts browser Back history) -->
-  <div id="hf-content-skeleton" class="hidden fixed inset-x-0 bottom-0 top-16 md:left-16 xl:left-64 z-20 bg-[#f6f8fa] dark:bg-slate-950 p-4 sm:p-6 overflow-y-auto print:hidden" aria-hidden="true"></div>
+  <div id="hf-content-skeleton" class="hidden fixed inset-x-0 bottom-0 top-[calc(4rem+env(safe-area-inset-top))] md:left-16 xl:left-64 z-20 bg-[#f6f8fa] dark:bg-slate-950 p-4 sm:p-6 overflow-y-auto print:hidden" aria-hidden="true"></div>
 
   <!-- Role-Aware Live Update / Status Toast -->
-  <div id="hf-live-toast" role="status" aria-live="polite" class="hidden fixed bottom-20 lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
+  <div id="hf-live-toast" role="status" aria-live="polite" class="hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-5 right-4 z-50 max-w-sm w-[calc(100vw-2rem)] bg-slate-900 text-white border border-teal-600 rounded-lg shadow-lg p-3.5 print:hidden">
     <div class="flex items-start gap-3">
       <span class="mt-0.5 inline-flex h-7 w-7 rounded-md bg-teal-700 text-white items-center justify-center shrink-0">
         <i data-lucide="bell-ring" class="w-4 h-4"></i>

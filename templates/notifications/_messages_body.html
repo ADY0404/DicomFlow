@@ -1,4 +1,4 @@
-<div class="hf-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 h-[calc(100dvh-10.5rem)] md:h-[calc(100dvh-8rem)] min-h-[420px]">
+<div class="hf-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 h-[calc(100dvh-10.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:h-[calc(100dvh-8rem)] min-h-[260px]">
   <!-- LEFT PANE: Conversations Sidebar (hidden on mobile when a thread is open) -->
   <section class="lg:col-span-4 min-h-0 overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex-col relative bg-white dark:bg-slate-900 {% if mobile_thread_open %}hidden lg:flex{% else %}flex{% endif %}">
     <!-- Top Header + Search + Filter Tabs -->

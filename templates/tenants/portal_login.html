@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Tenant Portal Sign In | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
-<main class="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 bg-slate-50 dark:bg-slate-950">
+<main class="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 dark:bg-slate-950 overflow-x-clip">
   <div class="w-full max-w-md hf-card overflow-hidden">
     <div class="p-6 sm:p-8 space-y-6">
       <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">

@@ -43,7 +43,7 @@ def manifest_view(request):
 
 def service_worker_view(request):
     sw_js = """
-const STATIC_CACHE = 'hostelflow-static-v6';
+const STATIC_CACHE = 'hostelflow-static-v7';
 const OFFLINE_URL = '/offline/';
 
 self.addEventListener('install', (event) => {

@@ -191,8 +191,7 @@ html.dark {
 
   /* Landscape & short-screen phone mode (max-height: 480px): reclaim vertical viewport */
   @media (max-height: 480px) and (orientation: landscape) {
-    #app-top-bar {
-      min-height: 3rem !important;
+    #app-top-bar > div {
       height: 3rem !important;
     }
     #mobile-bottom-nav {
@@ -203,6 +202,18 @@ html.dark {
     }
     #workspace-shell {
       padding-bottom: 0.75rem !important;
+    }
+  }
+
+  /* Native installed PWA standalone mode: lock viewport bounce & respect notches */
+  @media (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior-y: contain;
+    }
+    body {
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
     }
   }
 

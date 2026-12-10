@@ -1,15 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Offline | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
 {% block body %}
-<main class="min-h-screen flex items-center justify-center p-4">
-  <div class="max-w-sm text-center bg-white border border-slate-200 rounded-lg p-6 shadow-sm">
-    <h1 class="text-lg font-bold text-slate-900 mb-2">You're Offline</h1>
-    <p class="text-sm text-slate-600 mb-4">
-      This page hasn't been cached yet. Reconnect to the internet to load live balances or record payments.
-    </p>
-    <button onclick="window.location.reload()"
-      class="rounded-lg bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 text-sm font-semibold">
-      Try Again
+<main class="min-h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 dark:bg-slate-950 overflow-x-clip">
+  <div class="w-full max-w-sm text-center hf-card p-6 sm:p-7 space-y-4">
+    <span class="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-md bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800">
+      <i data-lucide="wifi-off" class="w-6 h-6"></i>
+    </span>
+    <div>
+      <h1 class="font-display text-lg font-bold text-slate-900 dark:text-white">You're Offline</h1>
+      <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
+        This page hasn't been cached yet. Reconnect to the internet to load live balances or record payments.
+      </p>
+    </div>
+    <button type="button" onclick="window.location.reload()" class="hf-btn-primary w-full h-11 text-sm">
+      <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+      <span>Try Again</span>
     </button>
   </div>
 </main>
