@@ -26,9 +26,6 @@
     {% endif %}
 
     <form method="post" data-offline-queue class="space-y-5">
-      <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2">
-        Tip: Works on slow or offline connections. If you lose internet while recording a payment, it is queued locally and syncs automatically when you reconnect.
-      </p>
       {% csrf_token %}
 
       <!-- Tenant Selector -->

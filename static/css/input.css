@@ -264,24 +264,24 @@ html.dark {
   .hf-card {
     background-color: var(--surface);
     border: 1px solid var(--border);
-    @apply rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.03)];
+    @apply rounded-lg;
   }
 
   .hf-section-header {
     border-bottom: 1px solid var(--border);
-    @apply px-5 py-4 flex flex-wrap items-center justify-between gap-2;
+    @apply px-5 py-3.5 flex flex-wrap items-center justify-between gap-2;
   }
 
   .hf-label {
     color: var(--text2);
-    @apply block text-[13px] font-semibold mb-1.5;
+    @apply block text-xs font-medium mb-1.5;
   }
 
   .hf-input {
     background-color: var(--surface);
     border: 1px solid var(--control);
     color: var(--text);
-    @apply w-full h-10 rounded-md px-3 text-sm transition-colors;
+    @apply w-full h-9 rounded-md px-3 text-sm transition-colors;
   }
   .hf-input::placeholder {
     color: var(--muted);
@@ -295,21 +295,21 @@ html.dark {
   .hf-btn-primary {
     background-color: var(--primary);
     color: var(--on-primary);
-    @apply inline-flex items-center justify-center gap-2 h-10 rounded-md px-4 text-sm font-semibold shadow-[0_1px_2px_rgba(15,118,110,0.2)] transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 h-9 rounded-md px-3.5 text-sm font-medium transition-colors cursor-pointer;
   }
   .hf-btn-primary:hover {
     background-color: var(--primary-hover);
   }
 
   .hf-btn-dark {
-    @apply inline-flex items-center justify-center gap-2 h-10 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-4 text-sm font-semibold transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 h-9 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-3.5 text-sm font-medium transition-colors cursor-pointer;
   }
 
   .hf-btn-secondary {
     background-color: var(--surface);
     border: 1px solid var(--control);
     color: var(--text);
-    @apply inline-flex items-center justify-center gap-2 h-10 rounded-md px-4 text-sm font-semibold transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 h-9 rounded-md px-3.5 text-sm font-medium transition-colors cursor-pointer;
   }
   .hf-btn-secondary:hover {
     background-color: var(--subtle);
@@ -318,21 +318,21 @@ html.dark {
   .hf-btn-whatsapp {
     background-color: var(--wa);
     color: #FFFFFF;
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md font-semibold transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors cursor-pointer;
   }
   .hf-btn-whatsapp:hover {
     background-color: var(--wa-hover);
   }
 
   .hf-badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border;
+    @apply inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border;
   }
 
   .hf-table-th {
     color: var(--muted);
     background-color: var(--subtle);
     border-bottom: 1px solid var(--border);
-    @apply py-3.5 px-4 text-xs font-bold uppercase tracking-wider;
+    @apply py-3 px-4 text-[11px] font-semibold uppercase tracking-wider;
   }
 }
 
