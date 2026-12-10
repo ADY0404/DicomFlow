@@ -183,10 +183,71 @@ class SiteConfiguration(models.Model):
         default="",
         help_text="Optional custom clauses automatically appended to new Digital Lease Agreements.",
     )
+    current_academic_year = models.CharField(
+        max_length=20,
+        default="2025/2026",
+        help_text="Active academic year / semester label used for rollovers and portfolio comparison.",
+    )
     enable_public_registration = models.BooleanField(default=True)
     enable_tenant_payments = models.BooleanField(default=True)
     enable_maintenance_tickets = models.BooleanField(default=True)
     enable_messaging_portal = models.BooleanField(default=True)
+    # Modular Feature Toggles (can be switched OFF anytime in Admin or Hostel Settings)
+    enable_payment_links = models.BooleanField(
+        default=True,
+        verbose_name="Payment Links & Paystack Auto-Reconcile",
+        help_text="One-tap pre-filled Paystack/MoMo debtor payment links with webhook auto-reconciliation.",
+    )
+    enable_sms_reminders = models.BooleanField(
+        default=True,
+        verbose_name="Automated SMS Reminders (Hubtel / Arkesel / mNotify)",
+        help_text="Send SMS overdue reminders, move-in confirmations, and payment alerts.",
+    )
+    enable_deposit_settlement = models.BooleanField(
+        default=True,
+        verbose_name="Move-Out Deposit Settlement & Clearance",
+        help_text="One-click deposit settlement netting damages and unpaid rent into a printable clearance certificate.",
+    )
+    enable_floor_plan = models.BooleanField(
+        default=True,
+        verbose_name="Interactive Bed-Slot Floor Plan",
+        help_text="Visual bed-by-bed room occupancy map with gender matching and instant bed/room transfers.",
+    )
+    enable_checkin_qr = models.BooleanField(
+        default=True,
+        verbose_name="Digital Check-In QR Pass",
+        help_text="Resident QR pass on the Tenant Portal for caretaker check-in and payment clearance verification.",
+    )
+    enable_asset_tracking = models.BooleanField(
+        default=True,
+        verbose_name="Bulk Key & Asset Tracking",
+        help_text="Track room keys, padlocks, Wi-Fi vouchers, and issued room assets until move-out return.",
+    )
+    enable_pdf_attachments = models.BooleanField(
+        default=True,
+        verbose_name="Automated Receipt & Lease PDF Attachments",
+        help_text="Attach formatted PDF receipts and leases directly to outgoing confirmation emails.",
+    )
+    enable_room_swaps = models.BooleanField(
+        default=True,
+        verbose_name="Tenant Room-Swap Requests",
+        help_text="Allow confirmed residents to request room swaps with management approval and rent adjustment.",
+    )
+    enable_rollover_wizard = models.BooleanField(
+        default=True,
+        verbose_name="Academic Year Archiving & Rollover Wizard",
+        help_text="Archive graduated cohorts and roll over approved renewals into the next academic year.",
+    )
+    enable_automated_backups = models.BooleanField(
+        default=True,
+        verbose_name="Scheduled Backups & Export Snapshots",
+        help_text="Generate and email full ZIP ledger & resident backup snapshots on demand or via cron.",
+    )
+    enable_portfolio_comparison = models.BooleanField(
+        default=True,
+        verbose_name="Multi-Branch Portfolio Comparison",
+        help_text="Compare occupancy, collection speed, maintenance cost per bed, and net yield across branches.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

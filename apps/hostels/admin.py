@@ -35,14 +35,33 @@ class SiteConfigurationAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Digital Lease & Feature Toggles",
+            "Digital Lease & Core Modules",
             {
                 "fields": (
+                    "current_academic_year",
                     "default_lease_clauses",
                     "enable_public_registration",
                     "enable_tenant_payments",
                     "enable_maintenance_tickets",
                     "enable_messaging_portal",
+                )
+            },
+        ),
+        (
+            "Feature Toggles (Turn Any Module Off When Not In Use)",
+            {
+                "fields": (
+                    "enable_payment_links",
+                    "enable_sms_reminders",
+                    "enable_deposit_settlement",
+                    "enable_floor_plan",
+                    "enable_checkin_qr",
+                    "enable_asset_tracking",
+                    "enable_pdf_attachments",
+                    "enable_room_swaps",
+                    "enable_rollover_wizard",
+                    "enable_automated_backups",
+                    "enable_portfolio_comparison",
                 )
             },
         ),

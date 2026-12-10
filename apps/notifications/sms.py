@@ -10,15 +10,23 @@ logger = logging.getLogger(__name__)
 
 def send_sms(phone_e164: str, message: str) -> bool:
     """
-    Send an SMS via Arkesel or Hubtel (Ghana).
-    Returns True if accepted by provider, False if unconfigured or failed.
+    Send an SMS via Arkesel, Hubtel, or mNotify (Ghana).
+    Respects SiteConfiguration.enable_sms_reminders and logs attempts to MessageDeliveryLog.
     """
+    from apps.hostels.models import SiteConfiguration
+    from apps.notifications.models import MessageDeliveryLog
+
+    if not SiteConfiguration.get_solo().enable_sms_reminders:
+        return False
+
     provider = getattr(settings, "SMS_PROVIDER", "").lower()
     if not provider or not phone_e164 or not message:
         return False
 
     recipient = phone_e164.lstrip("+")
     sender_id = getattr(settings, "SMS_SENDER_ID", "HostelFlow")[:11]
+    ok = False
+    err_msg = ""
 
     try:
         if provider == "arkesel" and settings.ARKESEL_API_KEY:
@@ -32,9 +40,11 @@ def send_sms(phone_e164: str, message: str) -> bool:
                 },
                 timeout=10,
             )
-            return resp.ok
+            ok = resp.ok
+            if not ok:
+                err_msg = f"Arkesel HTTP {resp.status_code}"
 
-        if provider == "hubtel" and settings.HUBTEL_CLIENT_ID and settings.HUBTEL_CLIENT_SECRET:
+        elif provider == "hubtel" and settings.HUBTEL_CLIENT_ID and settings.HUBTEL_CLIENT_SECRET:
             resp = requests.get(
                 "https://smsc.hubtel.com/v1/messages/send",
                 params={
@@ -46,10 +56,40 @@ def send_sms(phone_e164: str, message: str) -> bool:
                 },
                 timeout=10,
             )
-            return resp.ok
+            ok = resp.ok
+            if not ok:
+                err_msg = f"Hubtel HTTP {resp.status_code}"
+
+        elif provider == "mnotify" and getattr(settings, "MNOTIFY_API_KEY", ""):
+            resp = requests.post(
+                f"https://api.mnotify.com/api/sms/quick?key={settings.MNOTIFY_API_KEY}",
+                json={
+                    "recipient": [recipient],
+                    "sender": sender_id,
+                    "message": message,
+                    "is_schedule": "false",
+                    "schedule_date": "",
+                },
+                timeout=10,
+            )
+            ok = resp.ok
+            if not ok:
+                err_msg = f"mNotify HTTP {resp.status_code}"
     except Exception as exc:
+        err_msg = str(exc)[:300]
         logger.warning("SMS send failed via %s: %s", provider, exc)
-    return False
+
+    try:
+        MessageDeliveryLog.objects.create(
+            channel=MessageDeliveryLog.Channel.SMS,
+            recipient=phone_e164[:180],
+            subject=f"SMS ({provider or 'unconfigured'})",
+            status=MessageDeliveryLog.Status.SENT if ok else MessageDeliveryLog.Status.FAILED,
+            error_message=err_msg[:500],
+        )
+    except Exception:
+        pass
+    return ok
 
 
 def send_whatsapp(phone_e164: str, message: str) -> bool:

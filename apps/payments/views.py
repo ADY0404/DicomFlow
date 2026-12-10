@@ -30,9 +30,20 @@ MAX_DECIMAL_AMOUNT = Decimal("99999999.99")
 
 
 def _email_rent_receipt(payment: Payment, remaining_balance: Decimal):
+    from apps.hostels.models import SiteConfiguration
+    from apps.notifications.pdf_gen import generate_receipt_pdf
+
     tenancy = payment.tenancy
     if not tenancy.email:
         return
+    cfg = SiteConfiguration.get_solo()
+    attachments = None
+    if cfg.enable_pdf_attachments:
+        try:
+            pdf_bytes = generate_receipt_pdf(payment, remaining_balance, brand_name=cfg.site_name or "HostelFlow")
+            attachments = [(f"Receipt-{payment.receipt_number}.pdf", pdf_bytes, "application/pdf")]
+        except Exception:
+            attachments = None
     send_tracked_email(
         subject=f"Payment Receipt {payment.receipt_number} - {tenancy.room.hostel.name}",
         message=(
@@ -46,6 +57,7 @@ def _email_rent_receipt(payment: Payment, remaining_balance: Decimal):
             f"Received by: {payment.received_by.full_name}"
         ),
         recipient_list=[tenancy.email],
+        attachments=attachments,
     )
 
 

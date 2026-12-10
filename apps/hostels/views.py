@@ -78,6 +78,21 @@ def owner_settings_view(request):
         effective.update(group_configs.get(role_code, {}))
         group_rbac_rows.append({"code": role_code, "label": role_label, "perms": effective})
 
+    from .features import FEATURE_TOGGLES
+    from .models import SiteConfiguration
+
+    cfg = SiteConfiguration.get_solo()
+    toggle_groups: dict[str, list[dict]] = {}
+    for field_name, label, desc, group in FEATURE_TOGGLES:
+        toggle_groups.setdefault(group, []).append(
+            {
+                "field": field_name,
+                "label": label,
+                "description": desc,
+                "enabled": bool(getattr(cfg, field_name, True)),
+            }
+        )
+
     return render(
         request,
         "hostels/settings.html",
@@ -89,8 +104,29 @@ def owner_settings_view(request):
             "capabilities": CAPABILITIES,
             "group_rbac_rows": group_rbac_rows,
             "floors": Room.Floor.choices,
+            "feature_toggle_groups": list(toggle_groups.items()),
         },
     )
+
+
+@login_required
+@require_POST
+def save_feature_toggles_view(request):
+    if not request.user.is_owner:
+        return HttpResponseForbidden("Only Owners/Admins can manage feature toggles.")
+
+    from .features import ALL_FEATURE_FIELDS
+    from .models import SiteConfiguration
+
+    cfg = SiteConfiguration.get_solo()
+    for field_name in ALL_FEATURE_FIELDS:
+        setattr(cfg, field_name, request.POST.get(field_name) == "on")
+    year_val = (request.POST.get("current_academic_year") or "").strip()[:20]
+    if year_val:
+        cfg.current_academic_year = year_val
+    cfg.save()
+    messages.success(request, "Feature toggles updated across the system.")
+    return redirect("hostels:settings")
 
 
 @login_required

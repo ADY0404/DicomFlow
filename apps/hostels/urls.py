@@ -1,11 +1,14 @@
 from django.urls import path
 
-from . import importers, views
+from . import floor_plan, importers, views
 
 app_name = "hostels"
 
 urlpatterns = [
     path("rooms/", views.room_occupancy_view, name="rooms"),
+    path("rooms/floor-plan/", floor_plan.floor_plan_view, name="floor_plan"),
+    path("rooms/floor-plan/transfer/", floor_plan.floor_plan_transfer_view, name="floor_plan_transfer"),
+    path("settings/features/save/", views.save_feature_toggles_view, name="save_feature_toggles"),
     path("announcements/", views.announcements_view, name="announcements"),
     path("announcements/<uuid:pk>/toggle/", views.toggle_announcement_view, name="toggle_announcement"),
     path("announcements/<uuid:pk>/delete/", views.delete_announcement_view, name="delete_announcement"),

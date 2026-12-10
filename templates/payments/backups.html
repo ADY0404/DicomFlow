@@ -1,0 +1,54 @@
+{% extends "app_base.html" %}
+{% block title %}Backups &amp; Export Snapshots | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Automated Backups &amp; Export Snapshots</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Download or email a full ZIP archive of tenancies, payments, expenses, and deposit ledgers</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="download">
+        <button type="submit" class="hf-btn-primary">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Download Full ZIP Backup</span>
+        </button>
+      </form>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="email">
+        <button type="submit" class="hf-btn-secondary">
+          <i data-lucide="mail" class="w-4 h-4"></i>
+          <span>Email Snapshot to Owners</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <section class="hf-card overflow-hidden">
+    <div class="hf-section-header">
+      <h2 class="font-display font-semibold text-sm text-slate-900">Recent Backup Snapshots</h2>
+      <span class="text-xs text-slate-500 font-mono">Cron: manage.py run_backup_snapshot</span>
+    </div>
+    <div class="divide-y divide-slate-100">
+      {% for s in snapshots %}
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+          <div>
+            <span class="hf-badge bg-slate-100 text-slate-800 border-slate-200 mr-2">{{ s.trigger }}</span>
+            <span class="font-semibold text-slate-900">{{ s.created_at|date:"d M Y, H:i" }}</span>
+            {% if s.created_by %}<span class="text-slate-500"> · By {{ s.created_by.full_name }}</span>{% endif %}
+            {% if s.emailed_to %}<span class="text-slate-500"> · Sent to {{ s.emailed_to }}</span>{% endif %}
+          </div>
+          <div class="text-slate-600">
+            {{ s.summary.tenancies|default:0 }} tenancies · {{ s.summary.payments|default:0 }} payments · {{ s.summary.expenses|default:0 }} expenses
+          </div>
+        </div>
+      {% empty %}
+        <div class="p-8 text-center text-sm text-slate-500">No backup snapshots generated yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

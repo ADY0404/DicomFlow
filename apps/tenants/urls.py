@@ -1,7 +1,7 @@
 from django.urls import path
 
 from apps.accounts.views import TenantLoginView
-from . import inventory, leases, operations, views
+from . import assets, checkin, inventory, leases, operations, rollover, settlement, swaps, views
 
 app_name = "tenants"
 
@@ -13,6 +13,14 @@ urlpatterns = [
     path("portal/", views.tenant_portal_view, name="portal"),
     path("portal/my-data/", operations.tenant_my_data_export_view, name="my_data_export"),
     path("waitlist/", operations.waitlist_view, name="waitlist"),
+    path("assets/", assets.asset_tracking_view, name="assets"),
+    path("assets/<uuid:pk>/return/", assets.return_asset_view, name="return_asset"),
+    path("swaps/", swaps.room_swaps_queue_view, name="swaps"),
+    path("swaps/request/", swaps.request_room_swap_view, name="request_swap"),
+    path("swaps/<uuid:pk>/review/", swaps.review_room_swap_view, name="review_swap"),
+    path("rollover/", rollover.rollover_wizard_view, name="rollover"),
+    path("checkin/verify/<str:token>/", checkin.checkin_verify_view, name="checkin_verify"),
+    path("tenants/<uuid:pk>/settlement/", settlement.move_out_settlement_view, name="settlement"),
     path("maintenance/recurring/", operations.recurring_jobs_view, name="recurring_jobs"),
     path("maintenance/recurring/<uuid:pk>/complete/", operations.complete_recurring_job_view, name="complete_recurring_job"),
     path("renewals/", views.renewals_queue_view, name="renewals"),

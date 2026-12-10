@@ -937,11 +937,37 @@ def tenant_portal_view(request):
     else:
         announcements = announcements.filter(hostel__isnull=True)
 
+    from apps.hostels.models import SiteConfiguration
+    from apps.tenants.checkin import build_checkin_verify_url
+    from apps.tenants.models import RoomSwapRequest
+
+    cfg = SiteConfiguration.get_solo()
+    checkin_verify_url = (
+        build_checkin_verify_url(request, tenancy)
+        if tenancy and tenancy.is_confirmed and cfg.enable_checkin_qr
+        else ""
+    )
+    swap_rooms = []
+    swap_requests = []
+    if tenancy and tenancy.is_confirmed and cfg.enable_room_swaps:
+        swap_rooms = list(
+            Room.objects.filter(hostel=tenancy.room.hostel, is_active=True)
+            .exclude(pk=tenancy.room_id)
+            .with_occupancy()
+            .order_by("floor", "room_number")
+        )
+        swap_requests = list(
+            RoomSwapRequest.objects.filter(tenancy=tenancy).select_related("target_room")[:5]
+        )
+
     return render(
         request,
         "tenants/portal.html",
         {
             "tenancy": tenancy,
+            "checkin_verify_url": checkin_verify_url,
+            "swap_rooms": swap_rooms,
+            "swap_requests": swap_requests,
             "payments": payments,
             "deposit_transactions": deposit_transactions,
             "billed_inspections": billed_inspections,

@@ -288,7 +288,13 @@ class MessageDeliveryLog(models.Model):
         return f"[{self.channel}:{self.status}] {self.recipient}"
 
 
-def send_tracked_email(subject: str, message: str, recipient_list: list[str], from_email: str | None = None) -> bool:
+def send_tracked_email(
+    subject: str,
+    message: str,
+    recipient_list: list[str],
+    from_email: str | None = None,
+    attachments: list[tuple[str, bytes, str]] | None = None,
+) -> bool:
     """Send an email and record the delivery outcome in MessageDeliveryLog instead of silently swallowing errors."""
     from django.conf import settings as django_settings
     from apps.notifications.mailer import send_branded_email as send_mail
@@ -304,6 +310,7 @@ def send_tracked_email(subject: str, message: str, recipient_list: list[str], fr
             from_email=sender,
             recipient_list=recipients,
             fail_silently=False,
+            attachments=attachments,
         )
         MessageDeliveryLog.objects.create(
             channel=MessageDeliveryLog.Channel.EMAIL,

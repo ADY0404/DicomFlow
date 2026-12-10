@@ -214,12 +214,13 @@ else:
 PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "").strip()
 PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "").strip()
 
-# SMS Gateway (Arkesel / Hubtel Ghana)
+# SMS Gateway (Arkesel / Hubtel / mNotify Ghana)
 SMS_PROVIDER = os.getenv("SMS_PROVIDER", "").strip().lower()
 SMS_SENDER_ID = os.getenv("SMS_SENDER_ID", "HostelFlow").strip()
 ARKESEL_API_KEY = os.getenv("ARKESEL_API_KEY", "").strip()
 HUBTEL_CLIENT_ID = os.getenv("HUBTEL_CLIENT_ID", "").strip()
 HUBTEL_CLIENT_SECRET = os.getenv("HUBTEL_CLIENT_SECRET", "").strip()
+MNOTIFY_API_KEY = os.getenv("MNOTIFY_API_KEY", "").strip()
 
 # WhatsApp Cloud API (Meta)
 WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "").strip()

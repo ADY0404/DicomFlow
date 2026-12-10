@@ -1,0 +1,79 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Portfolio Comparison | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Multi-Branch Portfolio Comparison</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Compare occupancy %, collection rate, maintenance cost per bed, and net yield across properties and academic years</p>
+    </div>
+    <form method="get">
+      <select name="year" onchange="this.form.submit()" class="hf-input w-48">
+        <option value="">Active Term (All Years)</option>
+        {% for yr in available_years %}
+          <option value="{{ yr }}" {% if selected_year == yr %}selected{% endif %}>{{ yr }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <!-- Per-Branch Comparison Table -->
+  <section class="hf-card overflow-hidden">
+    <div class="hf-section-header">
+      <h2 class="font-display font-semibold text-sm text-slate-900">Branch Performance Matrix</h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="rt w-full text-sm text-left">
+        <thead>
+          <tr>
+            <th class="hf-table-th">Hostel / Branch</th>
+            <th class="hf-table-th text-right">Occupancy</th>
+            <th class="hf-table-th text-right">Collection Rate</th>
+            <th class="hf-table-th text-right">Collected</th>
+            <th class="hf-table-th text-right">Maint. / Bed</th>
+            <th class="hf-table-th text-right">Net Yield</th>
+            <th class="hf-table-th text-right">Yield / Bed</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 tabular-nums">
+          {% for r in branch_rows %}
+            <tr class="hover:bg-slate-50/70">
+              <td data-label="Branch" class="py-3.5 px-4 font-semibold text-slate-900">{{ r.hostel.name }} <span class="text-xs font-normal text-slate-500">({{ r.total_beds }} beds)</span></td>
+              <td data-label="Occupancy" class="py-3.5 px-4 text-right text-slate-700">{{ r.occupied }}/{{ r.total_beds }} ({{ r.occ_pct }}%)</td>
+              <td data-label="Collection Rate" class="py-3.5 px-4 text-right font-semibold {% if r.collection_rate >= 80 %}text-emerald-700{% else %}text-amber-800{% endif %}">{{ r.collection_rate }}%</td>
+              <td data-label="Collected" class="py-3.5 px-4 text-right font-semibold text-emerald-700">GH₵ {{ r.collected|floatformat:2|intcomma }}</td>
+              <td data-label="Maint. / Bed" class="py-3.5 px-4 text-right text-slate-700">GH₵ {{ r.maint_per_bed|floatformat:2|intcomma }}</td>
+              <td data-label="Net Yield" class="py-3.5 px-4 text-right font-bold {% if r.net_yield >= 0 %}text-teal-700{% else %}text-red-700{% endif %}">GH₵ {{ r.net_yield|floatformat:2|intcomma }}</td>
+              <td data-label="Yield / Bed" class="py-3.5 px-4 text-right font-semibold text-slate-900">GH₵ {{ r.yield_per_bed|floatformat:2|intcomma }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="py-8 text-center text-sm text-slate-500">No branches configured yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Academic Year Comparison -->
+  {% if year_rows %}
+    <section class="hf-card overflow-hidden">
+      <div class="hf-section-header">
+        <h2 class="font-display font-semibold text-sm text-slate-900">Academic Year Trend</h2>
+      </div>
+      <div class="divide-y divide-slate-100 tabular-nums">
+        {% for y in year_rows %}
+          <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-display font-semibold text-sm text-slate-900">{{ y.year }} <span class="text-xs font-normal text-slate-500">({{ y.residents }} residents)</span></span>
+            <div class="flex flex-wrap items-center gap-4">
+              <span class="text-slate-600">Billed: <strong>GH₵ {{ y.billed|floatformat:2|intcomma }}</strong></span>
+              <span class="text-emerald-700">Collected: <strong>GH₵ {{ y.collected|floatformat:2|intcomma }}</strong></span>
+              <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">{{ y.rate }}%</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

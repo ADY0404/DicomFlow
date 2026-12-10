@@ -1,12 +1,15 @@
 from django.contrib import admin
 
 from .models import (
+    BackupSnapshot,
+    IssuedAsset,
     LeaseAgreement,
     MaintenanceRequest,
     RecurringMaintenanceJob,
     RenewalDecision,
     RoomInspection,
     RoomInventoryItem,
+    RoomSwapRequest,
     SecretaryTask,
     Tenancy,
     WaitlistEntry,
@@ -84,3 +87,23 @@ class RecurringMaintenanceJobAdmin(admin.ModelAdmin):
     list_display = ("title", "hostel", "interval_days", "next_due_date", "estimated_cost", "is_active")
     list_filter = ("hostel", "is_active")
     search_fields = ("title", "vendor_name")
+
+
+@admin.register(IssuedAsset)
+class IssuedAssetAdmin(admin.ModelAdmin):
+    list_display = ("label", "asset_type", "quantity", "tenancy", "issued_at", "returned_at", "return_condition")
+    list_filter = ("asset_type", "return_condition", "tenancy__room__hostel")
+    search_fields = ("label", "tenancy__full_name", "notes")
+
+
+@admin.register(RoomSwapRequest)
+class RoomSwapRequestAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "from_room", "target_room", "rent_difference", "status", "created_at")
+    list_filter = ("status", "from_room__hostel")
+    search_fields = ("tenancy__full_name", "reason")
+
+
+@admin.register(BackupSnapshot)
+class BackupSnapshotAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "trigger", "created_by", "emailed_to")
+    list_filter = ("trigger",)

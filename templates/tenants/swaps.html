@@ -1,0 +1,59 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Room-Swap Requests | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Resident Room-Swap Requests</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Approve or reject room-swap requests with automatic rent-difference adjustment</p>
+    </div>
+    <form method="get">
+      <select name="status" onchange="this.form.submit()" class="hf-input w-44">
+        <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All Statuses</option>
+        {% for val, lbl in statuses %}
+          <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="space-y-3">
+    {% for s in swaps %}
+      <article class="hf-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 tabular-nums">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="{% url 'tenants:detail' s.tenancy.pk %}" class="font-display font-bold text-slate-900 hover:text-teal-700">{{ s.tenancy.full_name }}</a>
+            <span class="hf-badge {% if s.status == 'APPROVED' %}bg-emerald-50 text-emerald-800 border-emerald-200{% elif s.status == 'REJECTED' %}bg-red-50 text-red-700 border-red-200{% else %}bg-amber-50 text-amber-800 border-amber-200{% endif %}">
+              {{ s.get_status_display }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-700">
+            {{ s.from_room.hostel.name }}: <strong>Rm {{ s.from_room.room_number }}</strong> &rarr; <strong>Rm {{ s.target_room.room_number }}</strong>
+            · Rent Difference: <strong class="{% if s.rent_difference > 0 %}text-red-700{% elif s.rent_difference < 0 %}text-emerald-700{% else %}text-slate-700{% endif %}">GH₵ {{ s.rent_difference|floatformat:2|intcomma }}</strong>
+          </p>
+          {% if s.reason %}<p class="text-xs text-slate-500">Reason: {{ s.reason }}</p>{% endif %}
+          <p class="text-[11px] text-slate-400">Requested {{ s.created_at|date:"d M Y, H:i" }}{% if s.reviewed_by %} · Reviewed by {{ s.reviewed_by.full_name }}{% endif %}</p>
+        </div>
+
+        {% if s.status == 'PENDING' %}
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <form method="post" action="{% url 'tenants:review_swap' s.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="approve">
+              <button type="submit" class="hf-btn-primary h-9 text-xs">Approve &amp; Swap</button>
+            </form>
+            <form method="post" action="{% url 'tenants:review_swap' s.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="reject">
+              <button type="submit" class="hf-btn-secondary h-9 text-xs">Reject</button>
+            </form>
+          </div>
+        {% endif %}
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No room-swap requests yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

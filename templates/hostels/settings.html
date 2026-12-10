@@ -24,6 +24,11 @@
         <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
         <span>All Sections</span>
       </button>
+      <button type="button" id="sec-btn-features" onclick="showSettingsSection('features')"
+              class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+        <span>Feature Toggles</span>
+      </button>
       <button type="button" id="sec-btn-branding" onclick="showSettingsSection('branding')"
               class="settings-tab-btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border text-xs font-semibold transition-colors">
         <i data-lucide="palette" class="w-3.5 h-3.5"></i>
@@ -45,6 +50,45 @@
         <span>Single Room</span>
       </button>
     </div>
+
+    <!-- Feature Toggles (Turn Any Module ON or OFF System-Wide) -->
+    <section id="sec-card-features" class="settings-section-card hf-card p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-teal-700"></i>
+          <h2 class="font-display font-bold text-slate-900 text-base">Feature Toggles &amp; Active Term</h2>
+        </div>
+        <span class="text-xs text-slate-500">Turn any module off when not in use (also editable in Database Admin)</span>
+      </div>
+      <form method="post" action="{% url 'hostels:save_feature_toggles' %}" class="space-y-5">
+        {% csrf_token %}
+        <div class="max-w-xs">
+          <label class="hf-label">Current Academic Year / Term</label>
+          <input type="text" name="current_academic_year" value="{{ site_config.current_academic_year|default:'2025/2026' }}" class="hf-input">
+        </div>
+        <div class="space-y-4">
+          {% for group_name, items in feature_toggle_groups %}
+            <div class="space-y-2">
+              <h3 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ group_name }}</h3>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {% for item in items %}
+                  <label class="flex items-start gap-2.5 rounded-md border border-slate-200 bg-slate-50/50 hover:border-slate-300 p-3 cursor-pointer">
+                    <input type="checkbox" name="{{ item.field }}" {% if item.enabled %}checked{% endif %} class="mt-0.5 accent-teal-700">
+                    <div class="min-w-0">
+                      <p class="text-xs font-semibold text-slate-900">{{ item.label }}</p>
+                      <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">{{ item.description }}</p>
+                    </div>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex justify-end">
+          <button type="submit" class="hf-btn-primary">Save Feature Toggles</button>
+        </div>
+      </form>
+    </section>
 
     <!-- 0. System Branding & Customization (applies across the entire app, emails, PWA & admin) -->
     <section id="sec-card-branding" class="settings-section-card hf-card p-5 space-y-4">

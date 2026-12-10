@@ -1,0 +1,69 @@
+{% extends "app_base.html" %}
+{% block title %}Academic Year Rollover | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Academic Year Rollover Wizard</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Active term: <strong>{{ current_year }}</strong> · Archive graduating cohorts and promote approved renewals into the next academic year</p>
+    </div>
+    <form method="get">
+      <select name="hostel" onchange="this.form.submit()" class="hf-input w-48">
+        <option value="">All Hostels</option>
+        {% for h in hostels %}
+          <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <!-- Preview Metric Strip -->
+  <section class="hf-card overflow-hidden">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-px bg-slate-200 tabular-nums">
+      <div class="bg-white p-4">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Tenancies</p>
+        <p class="font-display text-2xl font-bold text-slate-900 mt-1">{{ active_count }}</p>
+      </div>
+      <div class="bg-white p-4">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pending Stay Renewals</p>
+        <p class="font-display text-2xl font-bold text-teal-700 mt-1">{{ stay_decisions|length }}</p>
+      </div>
+      <div class="bg-white p-4">
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pending Move-Outs</p>
+        <p class="font-display text-2xl font-bold text-amber-800 mt-1">{{ moveout_decisions|length }}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Execute Rollover Form -->
+  <section class="hf-card p-6 space-y-4">
+    <h2 class="font-display font-semibold text-base text-slate-900">Configure Next Academic Year</h2>
+    <form method="post" onsubmit="return confirm('Execute academic year rollover? This will archive completed/move-out tenancies and create new-year leases for approved STAY renewals.');" class="space-y-4">
+      {% csrf_token %}
+      <input type="hidden" name="hostel" value="{{ selected_hostel_id }}">
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div>
+          <label class="hf-label">Next Academic Year Label *</label>
+          <input type="text" name="next_academic_year" value="{{ suggested_next }}" required class="hf-input">
+        </div>
+        <div>
+          <label class="hf-label">New Term Start Date *</label>
+          <input type="date" name="new_start_date" value="{{ default_start|date:'Y-m-d' }}" required class="hf-input">
+        </div>
+        <div>
+          <label class="hf-label">New Term End Date *</label>
+          <input type="date" name="new_end_date" value="{{ default_end|date:'Y-m-d' }}" required class="hf-input">
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-700">
+        <input type="checkbox" name="archive_unrenewed" class="accent-teal-700">
+        <span>Also archive all remaining unrenewed active tenancies from the previous term</span>
+      </label>
+      <button type="submit" class="hf-btn-primary">
+        <i data-lucide="calendar-check" class="w-4 h-4"></i>
+        <span>Run Academic Year Rollover</span>
+      </button>
+    </form>
+  </section>
+</div>
+{% endblock %}

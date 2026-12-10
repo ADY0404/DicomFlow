@@ -561,6 +561,77 @@
         </section>
       </div>
 
+      {% if checkin_verify_url or swap_rooms or swap_requests %}
+        <div class="grid md:grid-cols-2 gap-4">
+          {% if checkin_verify_url %}
+            <section class="hf-card p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-display font-bold text-slate-900 text-sm">Digital Check-In QR Pass</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Show this pass to the caretaker at check-in for room key handover.</p>
+                </div>
+                {% if tenancy.checked_in_at %}
+                  <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Checked In</span>
+                {% else %}
+                  <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">Ready</span>
+                {% endif %}
+              </div>
+              <div class="flex items-center gap-4 pt-1">
+                <div id="tenant-checkin-qr" class="p-2 border border-slate-200 rounded-md bg-white shrink-0"></div>
+                <div class="text-xs text-slate-600 space-y-1">
+                  <p class="font-semibold text-slate-900">{{ tenancy.full_name }}</p>
+                  <p>{{ tenancy.room.hostel.name }} · Room {{ tenancy.room.room_number }}{% if tenancy.bed_label %} ({{ tenancy.bed_label }}){% endif %}</p>
+                  <p class="text-[11px] text-slate-500">Status: {{ tenancy.payment_status }}</p>
+                </div>
+              </div>
+            </section>
+            <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+            <script>
+              document.addEventListener('DOMContentLoaded', () => {
+                const el = document.getElementById('tenant-checkin-qr');
+                if (!el || typeof qrcode === 'undefined') return;
+                const qr = qrcode(0, 'M');
+                qr.addData('{{ checkin_verify_url|escapejs }}');
+                qr.make();
+                el.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 1 });
+              });
+            </script>
+          {% endif %}
+
+          {% if swap_rooms or swap_requests %}
+            <section class="hf-card p-5 space-y-3">
+              <div>
+                <h2 class="font-display font-bold text-slate-900 text-sm">Request Room Swap</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Request a room change within {{ tenancy.room.hostel.name }} (subject to management approval).</p>
+              </div>
+              {% if swap_rooms %}
+                <form method="post" action="{% url 'tenants:request_swap' %}" class="space-y-2.5">
+                  {% csrf_token %}
+                  <select name="target_room" required class="hf-input">
+                    <option value="">Choose target room...</option>
+                    {% for r in swap_rooms %}
+                      <option value="{{ r.pk }}">Room {{ r.room_number }} (GH₵ {{ r.rent_per_person|floatformat:0 }} · {{ r.vacancies }} open)</option>
+                    {% endfor %}
+                  </select>
+                  <input type="text" name="reason" placeholder="Reason for swap (optional)" class="hf-input">
+                  <button type="submit" class="hf-btn-secondary w-full text-xs">Submit Room-Swap Request</button>
+                </form>
+              {% endif %}
+              {% if swap_requests %}
+                <div class="pt-2 border-t border-slate-100 divide-y divide-slate-100 text-xs">
+                  {% for sr in swap_requests %}
+                    <div class="py-1.5 flex items-center justify-between gap-2">
+                      <span>To Rm {{ sr.target_room.room_number }}</span>
+                      <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ sr.get_status_display }}</span>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </section>
+          {% endif %}
+        </div>
+      {% endif %}
+
       <script>
         function syncPortalPayAmount(selectId, inputId) {
           const sel = document.getElementById(selectId);

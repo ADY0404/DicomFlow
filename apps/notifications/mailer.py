@@ -224,9 +224,12 @@ def send_branded_email(
     category: str | None = None,
     cta_url: str | None = None,
     cta_label: str | None = None,
+    attachments: list[tuple[str, bytes, str]] | None = None,
     **kwargs,
 ) -> int:
-    """Drop-in replacement for django.core.mail.send_mail that attaches branded HTML."""
+    """Drop-in replacement for django.core.mail.send_mail that attaches branded HTML and optional PDF/file attachments."""
+    from django.core.mail import EmailMultiAlternatives
+
     recipients = [r for r in (recipient_list or []) if r]
     if not recipients:
         return 0
@@ -237,6 +240,18 @@ def send_branded_email(
         cta_url=cta_url,
         cta_label=cta_label,
     )
+    if attachments:
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=message,
+            from_email=from_email or settings.DEFAULT_FROM_EMAIL,
+            to=recipients,
+        )
+        msg.attach_alternative(html_body, "text/html")
+        for fname, content, mimetype in attachments:
+            msg.attach(fname, content, mimetype)
+        return msg.send(fail_silently=fail_silently)
+
     return django_send_mail(
         subject=subject,
         message=message,

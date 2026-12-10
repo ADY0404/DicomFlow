@@ -156,6 +156,16 @@ class Tenancy(models.Model):
         default="UNSPECIFIED",
     )
     roommate_preference = models.CharField(max_length=120, blank=True, default="")
+    bed_label = models.CharField(max_length=16, blank=True, default="")
+    academic_year = models.CharField(max_length=20, blank=True, default="2025/2026", db_index=True)
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+    checked_in_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="checked_in_tenancies",
+    )
     consent_accepted = models.BooleanField(default=False)
     consent_accepted_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True, default="")
@@ -582,3 +592,94 @@ class RecurringMaintenanceJob(models.Model):
 
     def __str__(self):
         return f"{self.title} ({self.hostel.name}) - Due {self.next_due_date}"
+
+
+class IssuedAsset(models.Model):
+    """Keys, padlocks, Wi-Fi vouchers, and room assets issued to residents."""
+
+    class AssetType(models.TextChoices):
+        ROOM_KEY = "ROOM_KEY", "Room Key"
+        PADLOCK = "PADLOCK", "Padlock"
+        WIFI_VOUCHER = "WIFI_VOUCHER", "Wi-Fi Voucher"
+        ACCESS_CARD = "ACCESS_CARD", "Gate / Access Card"
+        FURNITURE = "FURNITURE", "Furniture / Mattress"
+        OTHER = "OTHER", "Other Asset"
+
+    class ReturnCondition(models.TextChoices):
+        GOOD = "GOOD", "Returned Good"
+        DAMAGED = "DAMAGED", "Returned Damaged"
+        LOST = "LOST", "Lost / Unreturned"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey(Tenancy, on_delete=models.CASCADE, related_name="issued_assets")
+    asset_type = models.CharField(max_length=20, choices=AssetType.choices, default=AssetType.ROOM_KEY)
+    label = models.CharField(max_length=120, help_text="e.g., Key #G04-A, Padlock #12, Wi-Fi Code")
+    quantity = models.PositiveSmallIntegerField(default=1)
+    issued_at = models.DateTimeField(default=timezone.now)
+    issued_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="assets_issued"
+    )
+    returned_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    returned_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="assets_returned"
+    )
+    return_condition = models.CharField(max_length=16, choices=ReturnCondition.choices, blank=True, default="")
+    notes = models.CharField(max_length=240, blank=True, default="")
+
+    class Meta:
+        ordering = ["returned_at", "-issued_at"]
+
+    @property
+    def is_returned(self) -> bool:
+        return self.returned_at is not None
+
+    def __str__(self):
+        return f"{self.get_asset_type_display()} ({self.label}) - {self.tenancy.full_name}"
+
+
+class RoomSwapRequest(models.Model):
+    """Resident-initiated room-swap request requiring management approval."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending Review"
+        APPROVED = "APPROVED", "Approved & Swapped"
+        REJECTED = "REJECTED", "Rejected"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey(Tenancy, on_delete=models.CASCADE, related_name="swap_requests")
+    from_room = models.ForeignKey("hostels.Room", on_delete=models.PROTECT, related_name="swap_requests_from")
+    target_room = models.ForeignKey("hostels.Room", on_delete=models.PROTECT, related_name="swap_requests_to")
+    reason = models.TextField(blank=True, default="")
+    rent_difference = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0.00"))
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    reviewed_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_swaps"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=240, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Swap {self.tenancy.full_name}: {self.from_room.room_number} -> {self.target_room.room_number}"
+
+
+class BackupSnapshot(models.Model):
+    """Audit record of generated/emailed full-system backup export snapshots."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="backup_snapshots"
+    )
+    trigger = models.CharField(max_length=32, default="MANUAL")
+    emailed_to = models.CharField(max_length=255, blank=True, default="")
+    summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Backup {self.created_at:%Y-%m-%d %H:%M} ({self.trigger})"

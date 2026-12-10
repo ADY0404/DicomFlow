@@ -18,16 +18,31 @@ def staff_required(view_func):
     return _wrapped
 
 
-def capability_required(capability: str):
-    """Enforce RBAC capability (group role + per-account override) on a staff view."""
+def owner_required(view_func):
+    """Require an authenticated Owner/Admin user."""
+
+    @login_required
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if getattr(request.user, "is_tenant", False) or not getattr(request.user, "is_owner", False):
+            return HttpResponseForbidden("Access denied: Owner/Admin account required.")
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def capability_required(*capabilities: str):
+    """Enforce RBAC capability (any of the given capabilities) on a staff view."""
 
     def decorator(view_func):
         @login_required
         @wraps(view_func)
         def _wrapped(request, *args, **kwargs):
-            if getattr(request.user, "is_tenant", False) or not request.user.has_capability(capability):
+            if getattr(request.user, "is_tenant", False) or not any(
+                request.user.has_capability(c) for c in capabilities
+            ):
                 return HttpResponseForbidden(
-                    f"Access denied: your account does not have '{capability}' permission."
+                    f"Access denied: your account does not have '{', '.join(capabilities)}' permission."
                 )
             return view_func(request, *args, **kwargs)
 

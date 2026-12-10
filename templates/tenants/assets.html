@@ -1,0 +1,98 @@
+{% extends "app_base.html" %}
+{% block title %}Keys &amp; Asset Tracking | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Keys &amp; Asset Tracking</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Issue room keys, padlocks, Wi-Fi vouchers, and furniture and track returns at move-out ({{ out_count }} currently out)</p>
+    </div>
+    <form method="get" class="flex flex-wrap items-center gap-2">
+      <select name="hostel" onchange="this.form.submit()" class="hf-input w-44">
+        <option value="">All Hostels</option>
+        {% for h in hostels %}
+          <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
+        {% endfor %}
+      </select>
+      <select name="status" onchange="this.form.submit()" class="hf-input w-36">
+        <option value="out" {% if status_filter == 'out' %}selected{% endif %}>Currently Out</option>
+        <option value="returned" {% if status_filter == 'returned' %}selected{% endif %}>Returned</option>
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Records</option>
+      </select>
+    </form>
+  </div>
+
+  <!-- Issue Single or Bulk Asset Form -->
+  <section class="hf-card p-5 space-y-4">
+    <h2 class="font-display font-semibold text-sm text-slate-900">Issue Key / Asset (Single or Bulk)</h2>
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+      {% csrf_token %}
+      <div class="sm:col-span-2">
+        <label class="hf-label">Resident(s) * (Ctrl/Cmd-click for bulk)</label>
+        <select name="tenancies" multiple size="3" required class="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs bg-white">
+          {% for t in active_tenancies %}
+            <option value="{{ t.pk }}">{{ t.full_name }} ({{ t.room.hostel.name }} Rm {{ t.room.room_number }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Asset Type *</label>
+        <select name="asset_type" class="hf-input">
+          {% for val, lbl in asset_types %}
+            <option value="{{ val }}">{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Label / Serial / Code *</label>
+        <input type="text" name="label" required placeholder="e.g., Key #G04-A" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Qty</label>
+        <input type="number" name="quantity" min="1" value="1" class="hf-input tabular-nums">
+      </div>
+      <div>
+        <button type="submit" class="hf-btn-primary w-full">Issue Asset</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Asset Ledger -->
+  <div class="space-y-2.5">
+    {% for a in assets %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="hf-badge bg-slate-100 text-slate-800 border-slate-200">{{ a.get_asset_type_display }}</span>
+            <span class="font-semibold text-sm text-slate-900">{{ a.label }} (x{{ a.quantity }})</span>
+            {% if a.is_returned %}
+              <span class="hf-badge {% if a.return_condition == 'GOOD' %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-red-50 text-red-700 border-red-200{% endif %}">
+                {{ a.get_return_condition_display }}
+              </span>
+            {% else %}
+              <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Issued / Out</span>
+            {% endif %}
+          </div>
+          <p class="text-xs text-slate-500">
+            <a href="{% url 'tenants:detail' a.tenancy.pk %}" class="font-semibold text-teal-700 hover:underline">{{ a.tenancy.full_name }}</a>
+            · {{ a.tenancy.room.hostel.name }} Rm {{ a.tenancy.room.room_number }} · Issued {{ a.issued_at|date:"d M Y" }}
+          </p>
+        </div>
+        {% if not a.is_returned %}
+          <form method="post" action="{% url 'tenants:return_asset' a.pk %}" class="flex flex-wrap items-center gap-2 shrink-0">
+            {% csrf_token %}
+            <select name="return_condition" class="hf-input h-9 w-36 text-xs">
+              {% for val, lbl in return_conditions %}
+                <option value="{{ val }}">{{ lbl }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="hf-btn-secondary h-9 text-xs">Mark Returned</button>
+          </form>
+        {% endif %}
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No asset records match this filter.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

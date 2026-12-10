@@ -65,6 +65,26 @@
         <i data-lucide="clipboard-check" class="w-4 h-4"></i>
         <span>Room Inventory</span>
       </a>
+      {% if site_config.enable_payment_links and tenancy.email %}
+        {% if request.user.can_manage_finance or request.user.can_manage_comms %}
+          <form method="post" action="{% url 'payments:send_pay_link' tenancy.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="channel" value="email">
+            <button type="submit" class="hf-btn-secondary">
+              <i data-lucide="link" class="w-4 h-4"></i>
+              <span>Send Pay Link</span>
+            </button>
+          </form>
+        {% endif %}
+      {% endif %}
+      {% if site_config.enable_deposit_settlement %}
+        {% if request.user.can_manage_finance or request.user.can_manage_tenants %}
+          <a href="{% url 'tenants:settlement' tenancy.pk %}" class="hf-btn-secondary">
+            <i data-lucide="file-check-2" class="w-4 h-4"></i>
+            <span>Move-Out Settlement</span>
+          </a>
+        {% endif %}
+      {% endif %}
       {% if request.user.can_manage_finance or request.user.role == 'CARETAKER' %}
         <a href="{% url 'payments:create' %}?tenancy={{ tenancy.pk }}" class="hf-btn-primary">
           <i data-lucide="plus" class="w-4 h-4"></i>

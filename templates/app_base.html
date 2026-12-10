@@ -104,7 +104,28 @@
             <i data-lucide="door-open" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'rooms' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
             <span>Rooms &amp; Occupancy</span>
           </a>
+          {% if site_config.enable_floor_plan %}
+            <a href="{% url 'hostels:floor_plan' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'floor_plan' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="layout-grid" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'floor_plan' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+              <span>Bed-Slot Floor Plan</span>
+            </a>
+          {% endif %}
           {% if request.user.can_manage_tenants %}
+            {% if site_config.enable_asset_tracking %}
+              <a href="{% url 'tenants:assets' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'assets' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="key-round" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'assets' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Keys &amp; Assets</span>
+              </a>
+            {% endif %}
+            {% if site_config.enable_room_swaps %}
+              <a href="{% url 'tenants:swaps' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'swaps' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="arrow-left-right" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'swaps' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                <span>Room Swaps</span>
+              </a>
+            {% endif %}
             <a href="{% url 'tenants:renewals' %}"
                class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'renewals' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
               <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'renewals' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
@@ -180,6 +201,13 @@
                 <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'analytics' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
                 <span>Analytics &amp; Reports</span>
               </a>
+              {% if site_config.enable_portfolio_comparison %}
+                <a href="{% url 'payments:portfolio' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'portfolio' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="layers" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'portfolio' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
+                  <span>Portfolio Compare</span>
+                </a>
+              {% endif %}
               <a href="{% url 'payments:expenses' %}"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'expenses' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
                 <i data-lucide="trending-down" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'expenses' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
@@ -227,6 +255,20 @@
               <span>Staff &amp; RBAC</span>
             </a>
             {% if request.user.is_owner %}
+              {% if site_config.enable_rollover_wizard %}
+                <a href="{% url 'tenants:rollover' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'rollover' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="calendar-check" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>Year Rollover</span>
+                </a>
+              {% endif %}
+              {% if site_config.enable_automated_backups %}
+                <a href="{% url 'payments:backups' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'backups' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="hard-drive-download" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>Backups &amp; Snapshots</span>
+                </a>
+              {% endif %}
               <a href="{% url 'hostels:import_excel' %}"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'import_excel' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
                 <i data-lucide="upload" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'import_excel' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
@@ -378,6 +420,20 @@
               <span>Staff &amp; RBAC</span>
             </a>
             {% if request.user.is_owner %}
+              {% if site_config.enable_rollover_wizard %}
+                <a href="{% url 'tenants:rollover' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'rollover' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="calendar-check" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>Year Rollover</span>
+                </a>
+              {% endif %}
+              {% if site_config.enable_automated_backups %}
+                <a href="{% url 'payments:backups' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'backups' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="hard-drive-download" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>Backups &amp; Snapshots</span>
+                </a>
+              {% endif %}
               <a href="{% url 'hostels:import_excel' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-200 hover:bg-slate-800"><i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>Import Excel (.xlsx)</a>
               <a href="{% url 'payments:audit_log' %}"
                  class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'audit_log' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
