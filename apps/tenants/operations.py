@@ -147,7 +147,7 @@ def complete_recurring_job_view(request, pk):
 
 @login_required
 def tenant_my_data_export_view(request):
-    """Data Protection Act self-service export: authenticated tenant downloads their own JSON record."""
+    """Data Protection Act self-service export: PDF personal record (?format=pdf) or JSON record."""
     if not getattr(request.user, "is_tenant", False):
         return HttpResponseForbidden("This data export is for tenant portal accounts.")
 
@@ -156,6 +156,17 @@ def tenant_my_data_export_view(request):
         .select_related("room", "room__hostel")
         .prefetch_related("payments", "maintenance_requests")
     )
+    if (request.GET.get("format") or "").lower() == "pdf":
+        from django.http import HttpResponse
+        from apps.hostels.models import SiteConfiguration
+        from apps.notifications.pdf_gen import generate_tenant_data_pdf
+
+        brand = SiteConfiguration.get_solo().site_name or "HostelFlow"
+        pdf_bytes = generate_tenant_data_pdf(request.user, tenancies, brand_name=brand)
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = 'attachment; filename="my_hostel_record.pdf"'
+        return resp
+
     payload = {
         "exported_at": timezone.now().isoformat(),
         "account": {

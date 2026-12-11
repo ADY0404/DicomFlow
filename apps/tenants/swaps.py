@@ -54,7 +54,8 @@ def request_room_swap_view(request):
         request,
         f"Room-swap request to Room {target_room.room_number} submitted for management approval.",
     )
-    return redirect("tenants:portal")
+    from django.urls import reverse
+    return redirect(f"{reverse('tenants:portal')}?tab=swap")
 
 
 @login_required

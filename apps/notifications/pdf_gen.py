@@ -119,3 +119,32 @@ def generate_clearance_pdf(tenancy, summary: dict, brand_name: str = "HostelFlow
         rows=rows,
         footer=f"{brand_name} - Official Deposit Settlement & Move-Out Clearance",
     )
+
+
+def generate_tenant_data_pdf(user, tenancies: list, brand_name: str = "HostelFlow") -> bytes:
+    """Generate a clean human-readable PDF personal record & payment statement for a tenant."""
+    rows: list[tuple[str, str]] = [
+        ("RESIDENT ACCOUNT SUMMARY", ""),
+        ("Full Name", user.full_name or "-"),
+        ("Email Address", user.email or "-"),
+        ("Phone Number", user.phone_e164 or "-"),
+        ("Exported On", timezone.now().strftime("%d %b %Y, %H:%M")),
+    ]
+    for t in tenancies:
+        rows.append(("---", ""))
+        rows.append((f"TENANCY: {t.room.hostel.name} - ROOM {t.room.room_number}", ""))
+        rows.append(("Status / Academic Year", f"{t.get_status_display()} | {t.academic_year or '-'}"))
+        rows.append(("Lease Dates", f"{t.start_date or 'Pending'} to {t.end_date or 'Pending'}"))
+        rows.append(("Rent Due", f"GHS {t.amount_due:,.2f}"))
+        paid_payments = [p for p in t.payments.all() if not p.is_voided]
+        total_paid = sum((p.amount for p in paid_payments), Decimal("0.00"))
+        rows.append(("Total Rent Paid", f"GHS {total_paid:,.2f} ({len(paid_payments)} receipt(s))"))
+        rows.append(("Rent Balance", f"GHS {max(Decimal('0.00'), t.amount_due - total_paid):,.2f}"))
+        for p in paid_payments[:6]:
+            rows.append((f"  Receipt {p.receipt_number}", f"GHS {p.amount:,.2f} via {p.method} ({p.payment_date:%d %b %Y})"))
+    return _build_simple_pdf(
+        title=f"{brand_name} - My Resident Record",
+        subtitle=f"Personal Data & Payment Statement for {user.full_name}",
+        rows=rows,
+        footer=f"{brand_name} - Self-Service Resident Data Export",
+    )

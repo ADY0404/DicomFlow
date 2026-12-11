@@ -985,7 +985,7 @@ def tenant_portal_view(request):
                     or renewal_decision is not None
                 )
             ),
-            "active_tab": active_tab if active_tab in ("payments", "pay", "renewal", "issue") else "payments",
+            "active_tab": active_tab if active_tab in ("payments", "pay", "checkin", "swap", "renewal", "issue") else "payments",
             "room_grid_groups": room_grid_groups,
             "announcements": announcements[:5],
             "paystack_enabled": bool(settings.PAYSTACK_SECRET_KEY),

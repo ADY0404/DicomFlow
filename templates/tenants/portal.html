@@ -28,10 +28,10 @@
           <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline" data-push-label>Enable Push Alerts</span>
         </button>
-        <a href="{% url 'tenants:my_data_export' %}" aria-label="Download My Data" title="Download My Data (JSON)"
-           class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2 sm:px-2.5 py-1.5 text-xs font-semibold transition-colors">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span class="hidden md:inline">My Data</span>
+        <a href="{% url 'tenants:my_data_export' %}?format=pdf" hx-boost="false" download aria-label="Download My Data PDF" title="Download My Resident Record (PDF)"
+           class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold transition-colors">
+          <i data-lucide="file-down" class="w-3.5 h-3.5 text-teal-700"></i>
+          <span class="hidden md:inline">My Data (PDF)</span>
         </a>
         <form method="post" action="{% url 'logout' %}" onsubmit="if (window.hfClearCachesOnLogout) hfClearCachesOnLogout();">
           {% csrf_token %}
@@ -122,27 +122,41 @@
         </div>
 
         <!-- Portal Quick-Access Action Buttons -->
-        <div class="pt-4 border-t border-slate-100 grid grid-cols-2 {% if show_renewal_section %}sm:grid-cols-4{% else %}sm:grid-cols-3{% endif %} gap-2.5">
+        <div class="pt-4 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap gap-2">
           <button type="button" id="tab-btn-payments" onclick="switchPortalTab('payments')"
-                  class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3 transition-colors">
-            <i data-lucide="receipt" class="w-4 h-4"></i>
+                  class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
+            <i data-lucide="receipt" class="w-4 h-4 shrink-0"></i>
             <span>Payment Details</span>
           </button>
           <button type="button" id="tab-btn-pay" onclick="switchPortalTab('pay')"
-                  class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3 transition-colors">
-            <i data-lucide="credit-card" class="w-4 h-4"></i>
+                  class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
+            <i data-lucide="credit-card" class="w-4 h-4 shrink-0"></i>
             <span>Make Payment</span>
           </button>
+          {% if checkin_verify_url %}
+            <button type="button" id="tab-btn-checkin" onclick="switchPortalTab('checkin')"
+                    class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
+              <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
+              <span>Check-In Pass</span>
+            </button>
+          {% endif %}
+          {% if swap_rooms or swap_requests %}
+            <button type="button" id="tab-btn-swap" onclick="switchPortalTab('swap')"
+                    class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
+              <i data-lucide="arrow-left-right" class="w-4 h-4 shrink-0"></i>
+              <span>Room Swap</span>
+            </button>
+          {% endif %}
           {% if show_renewal_section %}
             <button type="button" id="tab-btn-renewal" onclick="switchPortalTab('renewal')"
-                    class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3 transition-colors">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
+              <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0"></i>
               <span>Stay or Move Out</span>
             </button>
           {% endif %}
           <button type="button" id="tab-btn-issue" onclick="switchPortalTab('issue')"
-                  class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3 transition-colors">
-            <i data-lucide="wrench" class="w-4 h-4"></i>
+                  class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
+            <i data-lucide="wrench" class="w-4 h-4 shrink-0"></i>
             <span>Report Issue</span>
           </button>
         </div>
@@ -561,74 +575,86 @@
         </section>
       </div>
 
-      {% if checkin_verify_url or swap_rooms or swap_requests %}
-        <div class="grid md:grid-cols-2 gap-4">
-          {% if checkin_verify_url %}
-            <section class="hf-card p-5 space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <h2 class="font-display font-bold text-slate-900 text-sm">Digital Check-In QR Pass</h2>
-                  <p class="text-xs text-slate-500 mt-0.5">Show this pass to the caretaker at check-in for room key handover.</p>
-                </div>
+      {% if checkin_verify_url %}
+        <!-- TAB: Digital Check-In QR Pass -->
+        <div id="tab-panel-checkin" class="portal-tab-panel hidden space-y-5">
+          <section class="hf-card p-5 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="font-display font-bold text-slate-900 text-base">Digital Check-In QR Pass</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Show this pass to the caretaker at check-in for room key handover and verification.</p>
+              </div>
+              {% if tenancy.checked_in_at %}
+                <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Checked In</span>
+              {% else %}
+                <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">Ready for Check-In</span>
+              {% endif %}
+            </div>
+            <div class="flex flex-col sm:flex-row items-center gap-5 pt-1">
+              <div id="tenant-checkin-qr" class="p-3 border border-slate-200 rounded-md bg-white shrink-0"></div>
+              <div class="text-xs text-slate-600 space-y-1.5 text-center sm:text-left">
+                <p class="font-display font-bold text-base text-slate-900">{{ tenancy.full_name }}</p>
+                <p>{{ tenancy.room.hostel.name }} · Room {{ tenancy.room.room_number }}{% if tenancy.bed_label %} ({{ tenancy.bed_label }}){% endif %}</p>
+                <p>Payment Status: <strong class="text-slate-900">{{ tenancy.payment_status }}</strong></p>
                 {% if tenancy.checked_in_at %}
-                  <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Checked In</span>
-                {% else %}
-                  <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">Ready</span>
+                  <p class="text-emerald-700 font-semibold">Checked in on {{ tenancy.checked_in_at|date:"d M Y, H:i" }}</p>
                 {% endif %}
               </div>
-              <div class="flex items-center gap-4 pt-1">
-                <div id="tenant-checkin-qr" class="p-2 border border-slate-200 rounded-md bg-white shrink-0"></div>
-                <div class="text-xs text-slate-600 space-y-1">
-                  <p class="font-semibold text-slate-900">{{ tenancy.full_name }}</p>
-                  <p>{{ tenancy.room.hostel.name }} · Room {{ tenancy.room.room_number }}{% if tenancy.bed_label %} ({{ tenancy.bed_label }}){% endif %}</p>
-                  <p class="text-[11px] text-slate-500">Status: {{ tenancy.payment_status }}</p>
-                </div>
-              </div>
-            </section>
-            <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-            <script>
-              document.addEventListener('DOMContentLoaded', () => {
-                const el = document.getElementById('tenant-checkin-qr');
-                if (!el || typeof qrcode === 'undefined') return;
-                const qr = qrcode(0, 'M');
-                qr.addData('{{ checkin_verify_url|escapejs }}');
-                qr.make();
-                el.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 1 });
-              });
-            </script>
-          {% endif %}
+            </div>
+          </section>
+          <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+          <script>
+            document.addEventListener('DOMContentLoaded', () => {
+              const el = document.getElementById('tenant-checkin-qr');
+              if (!el || typeof qrcode === 'undefined') return;
+              const qr = qrcode(0, 'M');
+              qr.addData('{{ checkin_verify_url|escapejs }}');
+              qr.make();
+              el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1 });
+            });
+          </script>
+        </div>
+      {% endif %}
 
-          {% if swap_rooms or swap_requests %}
-            <section class="hf-card p-5 space-y-3">
-              <div>
-                <h2 class="font-display font-bold text-slate-900 text-sm">Request Room Swap</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Request a room change within {{ tenancy.room.hostel.name }} (subject to management approval).</p>
-              </div>
-              {% if swap_rooms %}
-                <form method="post" action="{% url 'tenants:request_swap' %}" class="space-y-2.5">
-                  {% csrf_token %}
+      {% if swap_rooms or swap_requests %}
+        <!-- TAB: Request Room Swap -->
+        <div id="tab-panel-swap" class="portal-tab-panel hidden space-y-5">
+          <section class="hf-card p-5 sm:p-6 space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h2 class="font-display font-bold text-slate-900 text-base">Request Room Swap</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Request a room change within {{ tenancy.room.hostel.name }} (subject to management approval and automatic rent adjustment).</p>
+            </div>
+            {% if swap_rooms %}
+              <form method="post" action="{% url 'tenants:request_swap' %}" class="space-y-3 max-w-xl">
+                {% csrf_token %}
+                <div>
+                  <label class="hf-label">Target Room *</label>
                   <select name="target_room" required class="hf-input">
                     <option value="">Choose target room...</option>
                     {% for r in swap_rooms %}
                       <option value="{{ r.pk }}">Room {{ r.room_number }} (GH₵ {{ r.rent_per_person|floatformat:0 }} · {{ r.vacancies }} open)</option>
                     {% endfor %}
                   </select>
-                  <input type="text" name="reason" placeholder="Reason for swap (optional)" class="hf-input">
-                  <button type="submit" class="hf-btn-secondary w-full text-xs">Submit Room-Swap Request</button>
-                </form>
-              {% endif %}
-              {% if swap_requests %}
-                <div class="pt-2 border-t border-slate-100 divide-y divide-slate-100 text-xs">
-                  {% for sr in swap_requests %}
-                    <div class="py-1.5 flex items-center justify-between gap-2">
-                      <span>To Rm {{ sr.target_room.room_number }}</span>
-                      <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ sr.get_status_display }}</span>
-                    </div>
-                  {% endfor %}
                 </div>
-              {% endif %}
-            </section>
-          {% endif %}
+                <div>
+                  <label class="hf-label">Reason for Swap (Optional)</label>
+                  <input type="text" name="reason" placeholder="e.g., Prefer ground floor or quieter wing" class="hf-input">
+                </div>
+                <button type="submit" class="hf-btn-primary">Submit Room-Swap Request</button>
+              </form>
+            {% endif %}
+            {% if swap_requests %}
+              <div class="pt-3 border-t border-slate-100 divide-y divide-slate-100 text-xs">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 pb-2">Your Swap Requests</p>
+                {% for sr in swap_requests %}
+                  <div class="py-2 flex items-center justify-between gap-2">
+                    <span class="font-medium text-slate-800">Room {{ tenancy.room.room_number }} &rarr; Room {{ sr.target_room.room_number }}</span>
+                    <span class="hf-badge bg-slate-100 text-slate-700 border-slate-200">{{ sr.get_status_display }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </section>
         </div>
       {% endif %}
 
