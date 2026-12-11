@@ -147,6 +147,13 @@
               <span>Room Swap</span>
             </button>
           {% endif %}
+          {% if active_polls %}
+            <button type="button" id="tab-btn-polls" onclick="switchPortalTab('polls')"
+                    class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
+              <i data-lucide="star" class="w-4 h-4 shrink-0"></i>
+              <span>Feedback Polls</span>
+            </button>
+          {% endif %}
           {% if show_renewal_section %}
             <button type="button" id="tab-btn-renewal" onclick="switchPortalTab('renewal')"
                     class="portal-tab-btn inline-flex items-center justify-center gap-2 h-10 rounded-md border text-xs font-semibold px-3.5 transition-colors lg:flex-1">
@@ -603,7 +610,30 @@
             </div>
           </section>
           <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-          <script>
+          {% if active_polls %}
+        <!-- TAB: Resident Pulse Polls -->
+        <div id="tab-panel-polls" class="portal-tab-panel hidden space-y-4">
+          {% for poll in active_polls %}
+            <section class="hf-card p-5 space-y-3">
+              <h2 class="font-display font-bold text-slate-900 text-sm">{{ poll.question }}</h2>
+              <form method="post" action="{% url 'tenants:poll_vote' poll.pk %}" class="flex flex-wrap items-center gap-2.5">
+                {% csrf_token %}
+                <select name="rating" class="hf-input w-40">
+                  <option value="5">5 - Excellent</option>
+                  <option value="4">4 - Good</option>
+                  <option value="3">3 - Average</option>
+                  <option value="2">2 - Poor</option>
+                  <option value="1">1 - Very Poor</option>
+                </select>
+                <input type="text" name="comment" placeholder="Optional comment..." class="hf-input flex-1 min-w-[180px]">
+                <button type="submit" class="hf-btn-primary text-xs">Submit Rating</button>
+              </form>
+            </section>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <script>
             document.addEventListener('DOMContentLoaded', () => {
               const el = document.getElementById('tenant-checkin-qr');
               if (!el || typeof qrcode === 'undefined') return;
@@ -655,6 +685,29 @@
               </div>
             {% endif %}
           </section>
+        </div>
+      {% endif %}
+
+      {% if active_polls %}
+        <!-- TAB: Resident Pulse Polls -->
+        <div id="tab-panel-polls" class="portal-tab-panel hidden space-y-4">
+          {% for poll in active_polls %}
+            <section class="hf-card p-5 space-y-3">
+              <h2 class="font-display font-bold text-slate-900 text-sm">{{ poll.question }}</h2>
+              <form method="post" action="{% url 'tenants:poll_vote' poll.pk %}" class="flex flex-wrap items-center gap-2.5">
+                {% csrf_token %}
+                <select name="rating" class="hf-input w-40">
+                  <option value="5">5 - Excellent</option>
+                  <option value="4">4 - Good</option>
+                  <option value="3">3 - Average</option>
+                  <option value="2">2 - Poor</option>
+                  <option value="1">1 - Very Poor</option>
+                </select>
+                <input type="text" name="comment" placeholder="Optional comment..." class="hf-input flex-1 min-w-[180px]">
+                <button type="submit" class="hf-btn-primary text-xs">Submit Rating</button>
+              </form>
+            </section>
+          {% endfor %}
         </div>
       {% endif %}
 

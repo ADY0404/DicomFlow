@@ -1,0 +1,89 @@
+{% extends "app_base.html" %}
+{% block title %}Gate Visitor Log | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Gate Visitor Log</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Check visitors in and out at the gate ({{ inside_count }} currently inside)</p>
+    </div>
+    <form method="get" class="flex flex-wrap gap-2">
+      <select name="hostel" onchange="this.form.submit()" class="hf-input w-44">
+        <option value="">All Hostels</option>
+        {% for h in hostels %}
+          <option value="{{ h.id }}" {% if selected_hostel_id == h.id|stringformat:'s' %}selected{% endif %}>{{ h.name }}</option>
+        {% endfor %}
+      </select>
+      <select name="status" onchange="this.form.submit()" class="hf-input w-40">
+        <option value="inside" {% if status_filter == 'inside' %}selected{% endif %}>Currently Inside</option>
+        <option value="out" {% if status_filter == 'out' %}selected{% endif %}>Checked Out</option>
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Visitors</option>
+      </select>
+    </form>
+  </div>
+
+  <section class="hf-card p-5 space-y-3">
+    <h2 class="font-display font-semibold text-sm text-slate-900">Check In Visitor</h2>
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+      {% csrf_token %}
+      <div class="sm:col-span-2">
+        <label class="hf-label">Resident Visited *</label>
+        <select name="tenancy" required class="hf-input">
+          <option value="">Select resident...</option>
+          {% for t in active_tenancies %}
+            <option value="{{ t.pk }}">{{ t.full_name }} ({{ t.room.hostel.name }} Rm {{ t.room.room_number }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Visitor Name *</label>
+        <input type="text" name="visitor_name" required placeholder="Full name" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Phone</label>
+        <input type="text" name="visitor_phone" placeholder="024xxxxxxx" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">ID / Purpose</label>
+        <input type="text" name="purpose" placeholder="Ghana Card / Visit" class="hf-input">
+      </div>
+      <div>
+        <button type="submit" class="hf-btn-primary w-full">Check In</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="space-y-2.5">
+    {% for v in visitors %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-sm text-slate-900">{{ v.visitor_name }}</span>
+            {% if v.is_inside %}
+              <span class="hf-badge bg-amber-50 text-amber-800 border-amber-200">Inside</span>
+            {% else %}
+              <span class="hf-badge bg-emerald-50 text-emerald-800 border-emerald-200">Checked Out</span>
+            {% endif %}
+          </div>
+          <p class="text-xs text-slate-600">
+            Visiting <strong>{{ v.tenancy.full_name }}</strong> ({{ v.hostel.name }} Rm {{ v.tenancy.room.room_number }})
+            {% if v.visitor_phone %} · {{ v.visitor_phone }}{% endif %}
+            {% if v.purpose %} · {{ v.purpose }}{% endif %}
+          </p>
+          <p class="text-[11px] text-slate-500">
+            In: {{ v.checked_in_at|date:"d M Y, H:i" }}{% if v.checked_out_at %} · Out: {{ v.checked_out_at|date:"d M Y, H:i" }}{% endif %}
+          </p>
+        </div>
+        {% if v.is_inside %}
+          <form method="post" action="{% url 'tenants:visitor_checkout' v.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="hf-btn-secondary h-9 text-xs">Check Out</button>
+          </form>
+        {% endif %}
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No visitor entries match this filter.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

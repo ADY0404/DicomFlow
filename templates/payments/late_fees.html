@@ -1,0 +1,73 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Automated Late Fees | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Automated Late-Fee Rules</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Configure per-hostel grace periods and apply flat or percentage late fees to overdue debtors</p>
+    </div>
+    <form method="post" onsubmit="return confirm('Apply configured late fees to all eligible overdue debtors past their grace period?');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="apply_fees">
+      <button type="submit" class="hf-btn-primary">Run Late-Fee Assessment</button>
+    </form>
+  </div>
+
+  <section class="hf-card p-5 space-y-3">
+    <h2 class="font-display font-semibold text-sm text-slate-900">Per-Hostel Late-Fee Policy</h2>
+    <div class="space-y-3">
+      {% for h in hostels %}
+        <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end rounded-md border border-slate-200 p-3.5 bg-slate-50/40">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_policy">
+          <input type="hidden" name="hostel_id" value="{{ h.pk }}">
+          <div>
+            <p class="text-xs font-semibold text-slate-500">Hostel</p>
+            <p class="font-display font-semibold text-sm text-slate-900 mt-1">{{ h.name }}</p>
+          </div>
+          <div>
+            <label class="hf-label">Policy Type</label>
+            <select name="late_fee_type" class="hf-input">
+              <option value="NONE" {% if h.late_fee_type == 'NONE' %}selected{% endif %}>Disabled</option>
+              <option value="FLAT" {% if h.late_fee_type == 'FLAT' %}selected{% endif %}>Flat Amount (GH₵)</option>
+              <option value="PERCENT" {% if h.late_fee_type == 'PERCENT' %}selected{% endif %}>Percentage (%)</option>
+            </select>
+          </div>
+          <div>
+            <label class="hf-label">Grace Period (Days)</label>
+            <input type="number" min="0" name="late_fee_grace_days" value="{{ h.late_fee_grace_days }}" class="hf-input tabular-nums">
+          </div>
+          <div>
+            <label class="hf-label">Fee Value (GH₵ or %)</label>
+            <input type="number" step="0.01" min="0" name="late_fee_amount" value="{{ h.late_fee_amount }}" class="hf-input tabular-nums">
+          </div>
+          <div>
+            <button type="submit" class="hf-btn-secondary w-full">Save Policy</button>
+          </div>
+        </form>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="hf-card overflow-hidden">
+    <div class="hf-section-header">
+      <h2 class="font-display font-semibold text-sm text-slate-900">Recent Late Fees Applied</h2>
+    </div>
+    <div class="divide-y divide-slate-100 tabular-nums">
+      {% for c in recent_charges %}
+        <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <span class="font-semibold text-slate-900">{{ c.tenancy.full_name }}</span>
+            <span class="text-slate-500"> · {{ c.tenancy.room.hostel.name }} Rm {{ c.tenancy.room.room_number }} · {{ c.reason }}</span>
+          </div>
+          <span class="font-bold text-red-700">+ GH₵ {{ c.amount|floatformat:2|intcomma }}</span>
+        </div>
+      {% empty %}
+        <div class="p-8 text-center text-sm text-slate-500">No late fees applied yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

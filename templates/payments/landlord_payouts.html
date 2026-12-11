@@ -1,0 +1,72 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Landlord Payout Statements | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Landlord &amp; Property-Owner Payouts</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Monthly gross rent collected minus operating expenses and management commission</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <form method="get">
+        <input type="month" name="month" value="{{ month_str }}" onchange="this.form.submit()" class="hf-input w-44">
+      </form>
+      <button type="button" onclick="window.print()" class="hf-btn-dark">Print Statement</button>
+    </div>
+  </div>
+
+  <div class="space-y-4">
+    {% for r in rows %}
+      <section class="hf-card p-5 space-y-4 tabular-nums">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="font-display font-bold text-base text-slate-900">{{ r.hostel.name }}</h2>
+            <p class="text-xs text-slate-500">Landlord: {{ r.hostel.landlord_name|default:"Owner" }}{% if r.hostel.landlord_email %} · {{ r.hostel.landlord_email }}{% endif %} · Period: {{ month_str }}</p>
+          </div>
+          <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200">Commission: {{ r.commission_pct }}%</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+            <p class="text-slate-500">Gross Collected</p>
+            <p class="font-display font-bold text-base text-emerald-700 mt-0.5">GH₵ {{ r.gross|floatformat:2|intcomma }}</p>
+          </div>
+          <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+            <p class="text-slate-500">Operating Expenses</p>
+            <p class="font-display font-bold text-base text-amber-800 mt-0.5">- GH₵ {{ r.expenses|floatformat:2|intcomma }}</p>
+          </div>
+          <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+            <p class="text-slate-500">Management Fee ({{ r.commission_pct }}%)</p>
+            <p class="font-display font-bold text-base text-slate-900 mt-0.5">- GH₵ {{ r.commission|floatformat:2|intcomma }}</p>
+          </div>
+          <div class="rounded-md border border-slate-200 bg-white p-3">
+            <p class="text-slate-500">Net Landlord Payout</p>
+            <p class="font-display font-bold text-base {% if r.net_payout >= 0 %}text-teal-700{% else %}text-red-700{% endif %} mt-0.5">GH₵ {{ r.net_payout|floatformat:2|intcomma }}</p>
+          </div>
+        </div>
+
+        <form method="post" class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end print:hidden">
+          {% csrf_token %}
+          <input type="hidden" name="hostel_id" value="{{ r.hostel.pk }}">
+          <div>
+            <label class="hf-label">Landlord Name</label>
+            <input type="text" name="landlord_name" value="{{ r.hostel.landlord_name }}" placeholder="Owner name" class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Landlord Email</label>
+            <input type="email" name="landlord_email" value="{{ r.hostel.landlord_email }}" placeholder="owner@example.com" class="hf-input">
+          </div>
+          <div>
+            <label class="hf-label">Commission (%)</label>
+            <input type="number" step="0.5" min="0" max="100" name="management_commission_pct" value="{{ r.hostel.management_commission_pct }}" class="hf-input">
+          </div>
+          <div>
+            <button type="submit" class="hf-btn-secondary w-full">Save Settings</button>
+          </div>
+        </form>
+      </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

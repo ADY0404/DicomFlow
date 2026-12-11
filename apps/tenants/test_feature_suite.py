@@ -4,19 +4,35 @@ import zipfile
 import io
 
 from django.core import mail
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import User
 from apps.hostels.models import Hostel, Room, SiteConfiguration
-from apps.payments.models import DepositTransaction, Payment, PaymentMethod
+from apps.payments.models import DepositTransaction, Expense, LateFeeCharge, Payment, PaymentMethod
 from apps.payments.payment_links import make_payment_link_token
 from apps.tenants.checkin import make_checkin_token
-from apps.tenants.models import BackupSnapshot, IssuedAsset, RenewalDecision, RoomSwapRequest, Tenancy
+from apps.tenants.models import (
+    BackupSnapshot,
+    BedReservation,
+    IncidentLog,
+    IssuedAsset,
+    MaintenanceRequest,
+    ParcelDelivery,
+    PollResponse,
+    RenewalDecision,
+    ResidentPoll,
+    RoomSwapRequest,
+    Tenancy,
+    VisitorLog,
+)
 
 
 class ModularFeatureSuiteAndToggleTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.owner = User.objects.create_user(
             email="owner@test.com",
             username="owner_suite",
@@ -62,6 +78,10 @@ class ModularFeatureSuiteAndToggleTests(TestCase):
             method=PaymentMethod.MOMO,
             recorded_by=self.owner,
         )
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
 
     def test_all_11_features_and_master_toggles(self):
         self.client.force_login(self.owner)
@@ -211,3 +231,234 @@ class ModularFeatureSuiteAndToggleTests(TestCase):
         # Accessing disabled module redirects cleanly instead of rendering
         self.assertEqual(self.client.get(reverse("hostels:floor_plan")).status_code, 302)
         self.assertEqual(self.client.get(reverse("payments:portfolio")).status_code, 302)
+
+    def test_next_level_10_modules_and_master_toggles(self):
+        self.client.force_login(self.owner)
+
+        # 1. Gate Visitor Check-In / Check-Out Log
+        resp = self.client.get(reverse("tenants:visitors"))
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.post(
+            reverse("tenants:visitors"),
+            {
+                "tenancy": str(self.tenancy.pk),
+                "visitor_name": "Kofi Boateng",
+                "visitor_phone": "0241234567",
+                "id_number": "GHA-777888",
+                "purpose": "Family visit",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        visitor = VisitorLog.objects.get(visitor_name="Kofi Boateng")
+        self.assertIsNone(visitor.checked_out_at)
+        resp = self.client.post(reverse("tenants:visitor_checkout", kwargs={"pk": visitor.pk}))
+        self.assertEqual(resp.status_code, 302)
+        visitor.refresh_from_db()
+        self.assertIsNotNone(visitor.checked_out_at)
+
+        # 2. Parcel & Delivery Desk + Pickup
+        resp = self.client.get(reverse("tenants:parcels"))
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.post(
+            reverse("tenants:parcels"),
+            {
+                "tenancy": str(self.tenancy.pk),
+                "courier_name": "DHL",
+                "tracking_ref": "DHL-9001",
+                "description": "Textbooks box",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        parcel = ParcelDelivery.objects.get(tracking_ref="DHL-9001")
+        self.assertEqual(parcel.status, ParcelDelivery.Status.WAITING)
+        resp = self.client.post(reverse("tenants:parcel_pickup", kwargs={"pk": parcel.pk}))
+        self.assertEqual(resp.status_code, 302)
+        parcel.refresh_from_db()
+        self.assertEqual(parcel.status, ParcelDelivery.Status.PICKED_UP)
+
+        # 3. Incident & Rule-Violation Log
+        resp = self.client.get(reverse("tenants:incidents"))
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.post(
+            reverse("tenants:incidents"),
+            {
+                "tenancy": str(self.tenancy.pk),
+                "category": "NOISE",
+                "severity": "MEDIUM",
+                "summary": "Loud music after 11pm",
+                "action_taken": "Verbal warning",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(IncidentLog.objects.filter(summary="Loud music after 11pm").exists())
+
+        # 4. Automated Late-Fee Rules & Grace Periods
+        resp = self.client.post(
+            reverse("payments:late_fees"),
+            {
+                "action": "save_policy",
+                "hostel_id": str(self.hostel.pk),
+                "late_fee_type": "FIXED",
+                "late_fee_grace_days": "10",
+                "late_fee_amount": "50.00",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        resp = self.client.post(reverse("payments:late_fees"), {"action": "apply_fees"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(LateFeeCharge.objects.filter(tenancy=self.tenancy).count(), 1)
+        self.tenancy.refresh_from_db()
+        self.assertEqual(self.tenancy.amount_due, Decimal("2050.00"))
+
+        # 5. MoMo / Bank Statement CSV Auto-Reconciliation
+        csv_bytes = b"Date,Phone,Name,Amount,Reference\n2026-01-10,0241112222,Ama Mensah,250.00,MOMO-8821\n"
+        csv_upload = SimpleUploadedFile("statement.csv", csv_bytes, content_type="text/csv")
+        resp = self.client.post(
+            reverse("payments:reconcile"),
+            {"action": "parse", "statement_csv": csv_upload},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Ama Mensah")
+        resp = self.client.post(
+            reverse("payments:reconcile"),
+            {
+                "action": "post_matched",
+                "row_count": "1",
+                "include_0": "on",
+                "tenancy_0": str(self.tenancy.pk),
+                "amount_0": "250.00",
+                "ref_0": "MOMO-8821",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(Payment.objects.filter(reference_no="MOMO-8821", amount=Decimal("250.00")).exists())
+
+        # 6. Expense Invoice Uploads & Vendor Statements
+        receipt_img = SimpleUploadedFile("invoice.pdf", b"%PDF-1.4 sample", content_type="application/pdf")
+        resp = self.client.post(
+            reverse("payments:expenses"),
+            {
+                "hostel": str(self.hostel.pk),
+                "category": "REPAIRS",
+                "amount": "180.00",
+                "expense_date": str(date.today()),
+                "vendor_name": "Kwame Plumbing",
+                "description": "Pipe fix",
+                "receipt_file": receipt_img,
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        exp = Expense.objects.get(vendor_name="Kwame Plumbing")
+        self.assertTrue(bool(exp.receipt_file))
+        resp = self.client.get(reverse("payments:vendors"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Kwame Plumbing")
+
+        # 7. Maintenance Before/After Photo Proof
+        ticket = MaintenanceRequest.objects.create(
+            tenancy=self.tenancy,
+            title="Leaking sink",
+            description="Sink pipe leaks",
+        )
+        after_img = SimpleUploadedFile("after.jpg", b"\xff\xd8\xff\xe0test", content_type="image/jpeg")
+        resp = self.client.post(
+            reverse("tenants:maintenance_update", kwargs={"pk": ticket.pk}),
+            {
+                "status": MaintenanceRequest.Status.RESOLVED,
+                "priority": MaintenanceRequest.Priority.MEDIUM,
+                "assigned_technician": "Kwame Plumbing",
+                "repair_cost": "50.00",
+                "resolution_notes": "Replaced washer",
+                "resolved_photo": after_img,
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        ticket.refresh_from_db()
+        self.assertTrue(bool(ticket.resolved_photo))
+
+        # 8. Resident Pulse Polls & Tenant Portal Vote
+        resp = self.client.post(
+            reverse("tenants:polls"),
+            {"question": "How is the Wi-Fi speed this week?", "hostel": str(self.hostel.pk)},
+        )
+        self.assertEqual(resp.status_code, 302)
+        poll = ResidentPoll.objects.get(question="How is the Wi-Fi speed this week?")
+        self.client.force_login(self.tenant_user)
+        resp = self.client.post(
+            reverse("tenants:poll_vote", kwargs={"pk": poll.pk}),
+            {"rating": "5", "comment": "Very fast!"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(PollResponse.objects.filter(poll=poll, tenancy=self.tenancy, rating=5).count(), 1)
+
+        # 9. Online Bed Reservation with Hold Deposit
+        self.client.logout()
+        resp = self.client.get(reverse("tenants:reserve_bed"))
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.post(
+            reverse("tenants:reserve_bed"),
+            {
+                "room": str(self.room2.pk),
+                "full_name": "Esi Nyarko",
+                "phone": "0245556666",
+                "email": "esi@test.com",
+                "bed_label": "Bed B",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(BedReservation.objects.filter(full_name="Esi Nyarko").exists())
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse("tenants:reservations"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Esi Nyarko")
+
+        # 10. Landlord / Property-Owner Payout Statements
+        resp = self.client.post(
+            reverse("payments:landlord_payouts"),
+            {
+                "hostel_id": str(self.hostel.pk),
+                "landlord_name": "Nana Owusu",
+                "landlord_email": "nana@example.com",
+                "management_commission_pct": "10.00",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        resp = self.client.get(reverse("payments:landlord_payouts"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Nana Owusu")
+
+        # Master Feature Toggles: turning all 10 OFF redirects cleanly
+        resp = self.client.post(
+            reverse("hostels:save_feature_toggles"),
+            {
+                "current_academic_year": "2025/2026",
+                "enable_public_registration": "on",
+                # all 10 new toggles unchecked -> OFF
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        cfg = SiteConfiguration.get_solo()
+        self.assertFalse(cfg.enable_visitor_log)
+        self.assertFalse(cfg.enable_parcel_desk)
+        self.assertFalse(cfg.enable_incident_log)
+        self.assertFalse(cfg.enable_late_fees)
+        self.assertFalse(cfg.enable_statement_reconcile)
+        self.assertFalse(cfg.enable_expense_invoices)
+        self.assertFalse(cfg.enable_maintenance_proof)
+        self.assertFalse(cfg.enable_resident_polls)
+        self.assertFalse(cfg.enable_bed_reservations)
+        self.assertFalse(cfg.enable_landlord_payouts)
+
+        for url_name in [
+            "tenants:visitors",
+            "tenants:parcels",
+            "tenants:incidents",
+            "payments:late_fees",
+            "payments:reconcile",
+            "payments:vendors",
+            "tenants:polls",
+            "tenants:reserve_bed",
+            "tenants:reservations",
+            "payments:landlord_payouts",
+        ]:
+            self.assertEqual(self.client.get(reverse(url_name)).status_code, 302, f"{url_name} should redirect when OFF")

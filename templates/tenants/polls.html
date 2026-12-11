@@ -1,0 +1,50 @@
+{% extends "app_base.html" %}
+{% block title %}Resident Pulse Polls | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">Resident Pulse Polls &amp; Ratings</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Publish quick 1-to-5 satisfaction surveys to the Tenant Portal and monitor hostel health scores</p>
+  </div>
+
+  <section class="hf-card p-5">
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      {% csrf_token %}
+      <div class="sm:col-span-2 lg:col-span-3">
+        <label class="hf-label">Poll Question *</label>
+        <input type="text" name="question" required placeholder="e.g., How would you rate Wi-Fi reliability this month?" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Hostel Audience</label>
+        <select name="hostel" class="hf-input">
+          <option value="">All Hostels</option>
+          {% for h in hostels %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="hf-btn-primary w-full">Publish Poll</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="space-y-2.5">
+    {% for p in polls %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 tabular-nums">
+        <div>
+          <p class="font-semibold text-sm text-slate-900">{{ p.question }}</p>
+          <p class="text-xs text-slate-500 mt-0.5">{% if p.hostel %}{{ p.hostel.name }}{% else %}All Hostels{% endif %} · Created {{ p.created_at|date:"d M Y" }} · {{ p.response_count }} response{{ p.response_count|pluralize }}</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          {% if p.avg_rating %}
+            <span class="hf-badge bg-teal-50 text-teal-800 border-teal-200 font-bold">{{ p.avg_rating|floatformat:1 }} / 5.0</span>
+          {% else %}
+            <span class="hf-badge bg-slate-100 text-slate-600 border-slate-200">No votes yet</span>
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No resident pulse polls published yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

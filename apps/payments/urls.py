@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import backups, controls, exports, payment_links, paystack, portfolio, reports, views
+from . import automation, backups, controls, exports, payment_links, paystack, portfolio, reports, views
 
 app_name = "payments"
 
@@ -25,6 +25,10 @@ urlpatterns = [
     path("payments/link/<uuid:tenancy_id>/send/", payment_links.send_payment_link_view, name="send_pay_link"),
     path("backups/", backups.backups_view, name="backups"),
     path("reports/portfolio/", portfolio.portfolio_comparison_view, name="portfolio"),
+    path("payments/late-fees/", automation.late_fees_view, name="late_fees"),
+    path("payments/reconcile/", automation.statement_reconcile_view, name="reconcile"),
+    path("expenses/vendors/", automation.vendor_statements_view, name="vendors"),
+    path("reports/landlord-payouts/", automation.landlord_payouts_view, name="landlord_payouts"),
     path("payments/portal/pay/<uuid:tenancy_id>/", paystack.portal_pay_now_view, name="portal_pay_now"),
     path("payments/portal/receipt/<uuid:attempt_id>/", paystack.portal_receipt_view, name="portal_receipt"),
     path("payments/portal/submit/<uuid:tenancy_id>/", paystack.portal_submit_payment_view, name="portal_submit"),

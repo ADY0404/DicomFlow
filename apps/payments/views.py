@@ -411,6 +411,7 @@ def expense_list_view(request):
                 vendor_phone=vendor_phone,
                 payment_method=pay_method if pay_method in dict(PaymentMethod.choices) else PaymentMethod.MOMO,
                 reference_no=reference_no,
+                receipt_file=request.FILES.get("receipt_file"),
                 description=description,
                 amount=amount,
                 expense_date=exp_date,

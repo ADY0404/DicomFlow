@@ -1,7 +1,7 @@
 from django.urls import path
 
 from apps.accounts.views import TenantLoginView
-from . import assets, checkin, inventory, leases, operations, rollover, settlement, swaps, views
+from . import assets, checkin, engagement, front_desk, inventory, leases, operations, rollover, settlement, swaps, views
 
 app_name = "tenants"
 
@@ -19,6 +19,15 @@ urlpatterns = [
     path("swaps/request/", swaps.request_room_swap_view, name="request_swap"),
     path("swaps/<uuid:pk>/review/", swaps.review_room_swap_view, name="review_swap"),
     path("rollover/", rollover.rollover_wizard_view, name="rollover"),
+    path("front-desk/visitors/", front_desk.visitor_log_view, name="visitors"),
+    path("front-desk/visitors/<uuid:pk>/checkout/", front_desk.visitor_checkout_view, name="visitor_checkout"),
+    path("front-desk/parcels/", front_desk.parcel_desk_view, name="parcels"),
+    path("front-desk/parcels/<uuid:pk>/pickup/", front_desk.parcel_pickup_view, name="parcel_pickup"),
+    path("incidents/", front_desk.incident_log_view, name="incidents"),
+    path("polls/", engagement.resident_polls_view, name="polls"),
+    path("polls/<uuid:pk>/vote/", engagement.submit_poll_response_view, name="poll_vote"),
+    path("reserve/", engagement.public_reserve_bed_view, name="reserve_bed"),
+    path("reservations/", engagement.staff_reservations_view, name="reservations"),
     path("checkin/verify/<str:token>/", checkin.checkin_verify_view, name="checkin_verify"),
     path("tenants/<uuid:pk>/settlement/", settlement.move_out_settlement_view, name="settlement"),
     path("maintenance/recurring/", operations.recurring_jobs_view, name="recurring_jobs"),

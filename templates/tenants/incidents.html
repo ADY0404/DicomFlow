@@ -1,0 +1,87 @@
+{% extends "app_base.html" %}
+{% block title %}Incident &amp; Conduct Log | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Incident &amp; Rule-Violation Log</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Record warnings, curfew breaches, and conduct notes linked to resident renewal eligibility</p>
+    </div>
+    <form method="get">
+      <select name="severity" onchange="this.form.submit()" class="hf-input w-44">
+        <option value="">All Severities</option>
+        {% for val, lbl in severities %}
+          <option value="{{ val }}" {% if severity_filter == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <section class="hf-card p-5 space-y-3">
+    <h2 class="font-display font-semibold text-sm text-slate-900">Log Resident Incident</h2>
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      {% csrf_token %}
+      <div>
+        <label class="hf-label">Resident *</label>
+        <select name="tenancy" required class="hf-input">
+          <option value="">Select resident...</option>
+          {% for t in active_tenancies %}
+            <option value="{{ t.pk }}">{{ t.full_name }} ({{ t.room.hostel.name }} Rm {{ t.room.room_number }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Category</label>
+        <select name="category" class="hf-input">
+          {% for val, lbl in categories %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Severity</label>
+        <select name="severity" class="hf-input">
+          {% for val, lbl in severities %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Action Taken</label>
+        <input type="text" name="action_taken" placeholder="e.g., Verbal warning issued" class="hf-input">
+      </div>
+      <div class="sm:col-span-2 lg:col-span-3">
+        <label class="hf-label">Incident Summary *</label>
+        <input type="text" name="summary" required placeholder="Describe what happened..." class="hf-input">
+      </div>
+      <div class="flex flex-col gap-2">
+        <label class="flex items-center gap-2 text-xs text-slate-700">
+          <input type="checkbox" name="blocks_renewal" class="accent-teal-700">
+          <span>Flag for renewal review</span>
+        </label>
+        <button type="submit" class="hf-btn-primary w-full">Log Incident</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="space-y-2.5">
+    {% for inc in incidents %}
+      <article class="hf-card p-4 space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="{% url 'tenants:detail' inc.tenancy.pk %}" class="font-semibold text-sm text-slate-900 hover:text-teal-700">{{ inc.tenancy.full_name }}</a>
+            <span class="hf-badge bg-slate-100 text-slate-800 border-slate-200">{{ inc.get_category_display }}</span>
+            <span class="hf-badge {% if inc.severity == 'HIGH' %}bg-red-50 text-red-700 border-red-200{% elif inc.severity == 'MEDIUM' %}bg-amber-50 text-amber-800 border-amber-200{% else %}bg-slate-50 text-slate-600 border-slate-200{% endif %}">
+              {{ inc.get_severity_display }}
+            </span>
+            {% if inc.blocks_renewal %}
+              <span class="hf-badge bg-red-600 text-white border-red-600">Renewal Flag</span>
+            {% endif %}
+          </div>
+          <span class="text-[11px] text-slate-400">{{ inc.created_at|date:"d M Y, H:i" }}</span>
+        </div>
+        <p class="text-xs text-slate-700">{{ inc.summary }}</p>
+        {% if inc.action_taken %}<p class="text-[11px] text-slate-500">Action: {{ inc.action_taken }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No incidents recorded.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

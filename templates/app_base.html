@@ -126,6 +126,20 @@
                 <span>Room Swaps</span>
               </a>
             {% endif %}
+            {% if site_config.enable_incident_log %}
+              <a href="{% url 'tenants:incidents' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'incidents' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="alert-octagon" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                <span>Incident Log</span>
+              </a>
+            {% endif %}
+            {% if site_config.enable_bed_reservations %}
+              <a href="{% url 'tenants:reservations' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'reservations' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="bookmark-check" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                <span>Bed Reservations</span>
+              </a>
+            {% endif %}
             <a href="{% url 'tenants:renewals' %}"
                class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'renewals' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
               <i data-lucide="refresh-cw" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'renewals' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
@@ -142,6 +156,29 @@
             <i data-lucide="activity" class="w-4 h-4 shrink-0 {% if request.resolver_match.url_name == 'my_activity' %}text-teal-400{% else %}text-slate-400{% endif %}"></i>
             <span>My Activity</span>
           </a>
+          {% if site_config.enable_visitor_log %}
+            <a href="{% url 'tenants:visitors' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'visitors' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="contact" class="w-4 h-4 shrink-0 text-slate-400"></i>
+              <span>Gate Visitor Log</span>
+            </a>
+          {% endif %}
+          {% if site_config.enable_parcel_desk %}
+            <a href="{% url 'tenants:parcels' %}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'parcels' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+              <i data-lucide="package" class="w-4 h-4 shrink-0 text-slate-400"></i>
+              <span>Parcel Desk</span>
+            </a>
+          {% endif %}
+          {% if site_config.enable_resident_polls %}
+            {% if request.user.can_manage_comms or request.user.can_manage_tenants %}
+              <a href="{% url 'tenants:polls' %}"
+                 class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'polls' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                <i data-lucide="star" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                <span>Resident Polls</span>
+              </a>
+            {% endif %}
+          {% endif %}
         </div>
       </div>
 
@@ -235,6 +272,34 @@
                 <i data-lucide="calendar-range" class="w-4 h-4 shrink-0 text-slate-400"></i>
                 <span>Payment Plans</span>
               </a>
+              {% if site_config.enable_late_fees %}
+                <a href="{% url 'payments:late_fees' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'late_fees' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="clock-alert" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>Late Fees</span>
+                </a>
+              {% endif %}
+              {% if site_config.enable_statement_reconcile %}
+                <a href="{% url 'payments:reconcile' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'reconcile' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="file-check" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>CSV Reconcile</span>
+                </a>
+              {% endif %}
+              {% if site_config.enable_expense_invoices %}
+                <a href="{% url 'payments:vendors' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'vendors' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="store" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>Vendors &amp; Invoices</span>
+                </a>
+              {% endif %}
+              {% if site_config.enable_landlord_payouts and request.user.is_owner %}
+                <a href="{% url 'payments:landlord_payouts' %}"
+                   class="flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors {% if request.resolver_match.url_name == 'landlord_payouts' %}bg-slate-800 text-white font-semibold border-l-2 border-teal-500{% else %}text-slate-300 hover:bg-slate-800/60 hover:text-white{% endif %}">
+                  <i data-lucide="landmark" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                  <span>Landlord Payouts</span>
+                </a>
+              {% endif %}
             {% endif %}
           </div>
         </div>

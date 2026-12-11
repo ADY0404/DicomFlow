@@ -1,0 +1,68 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}MoMo / Bank CSV Reconcile | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="font-display text-2xl font-bold text-slate-900">MoMo &amp; Bank CSV Auto-Reconciliation</h1>
+    <p class="text-xs text-slate-500 mt-0.5">Upload a CSV statement (columns: phone, name, amount, reference) to auto-match incoming transfers to active debtors</p>
+  </div>
+
+  <section class="hf-card p-5">
+    <form method="post" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="parse">
+      <div class="flex-1 min-w-[220px]">
+        <label class="hf-label">Upload MoMo / Bank Statement (.csv)</label>
+        <input type="file" name="statement_csv" accept=".csv" required class="hf-input py-1.5 text-xs">
+      </div>
+      <button type="submit" class="hf-btn-primary">Auto-Match Statement</button>
+    </form>
+  </section>
+
+  {% if matched_rows %}
+    <form method="post" class="hf-card overflow-hidden">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="post_matched">
+      <input type="hidden" name="row_count" value="{{ matched_rows|length }}">
+      <div class="hf-section-header">
+        <h2 class="font-display font-semibold text-sm text-slate-900">Matched Transfers ({{ matched_rows|length }})</h2>
+        <button type="submit" class="hf-btn-primary h-8 text-xs">Post Selected Payments</button>
+      </div>
+      <div class="divide-y divide-slate-100 tabular-nums">
+        {% for r in matched_rows %}
+          <label class="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer hover:bg-slate-50">
+            <div class="flex items-center gap-3">
+              <input type="checkbox" name="include_{{ forloop.counter0 }}" checked class="accent-teal-700">
+              <input type="hidden" name="tenancy_{{ forloop.counter0 }}" value="{{ r.tenancy.pk }}">
+              <input type="hidden" name="amount_{{ forloop.counter0 }}" value="{{ r.amount }}">
+              <input type="hidden" name="ref_{{ forloop.counter0 }}" value="{{ r.ref }}">
+              <div>
+                <span class="font-semibold text-slate-900">{{ r.tenancy.full_name }}</span>
+                <span class="text-slate-500"> · {{ r.tenancy.room.hostel.name }} Rm {{ r.tenancy.room.room_number }} · Ref: {{ r.ref|default:"-" }}</span>
+              </div>
+            </div>
+            <span class="font-bold text-emerald-700">GH₵ {{ r.amount|floatformat:2|intcomma }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </form>
+  {% endif %}
+
+  {% if unmatched_rows %}
+    <section class="hf-card overflow-hidden">
+      <div class="hf-section-header">
+        <h2 class="font-display font-semibold text-sm text-slate-900">Unmatched Statement Rows ({{ unmatched_rows|length }})</h2>
+      </div>
+      <div class="divide-y divide-slate-100 tabular-nums text-xs">
+        {% for u in unmatched_rows %}
+          <div class="px-5 py-2.5 flex items-center justify-between gap-2">
+            <span class="text-slate-600">{{ u.raw_payer|default:"Unknown" }} · Ref: {{ u.ref|default:"-" }}</span>
+            <span class="font-semibold text-slate-900">GH₵ {{ u.amount|floatformat:2|intcomma }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

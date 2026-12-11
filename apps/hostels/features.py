@@ -26,6 +26,19 @@ FEATURE_TOGGLES = [
     ("enable_rollover_wizard", "Academic Year Rollover Wizard", "Archive graduated cohorts and roll over approved renewals into the next academic year.", "Analytics & Scale"),
     ("enable_automated_backups", "Automated Backups & Snapshots", "Generate and email full ZIP ledger & resident backup snapshots on demand or via schedule.", "Analytics & Scale"),
     ("enable_portfolio_comparison", "Multi-Branch Portfolio Comparison", "Compare occupancy %, collection rate, maintenance cost per bed, and net yield across hostels.", "Analytics & Scale"),
+    # Gate & Front-Desk
+    ("enable_visitor_log", "Gate Visitor Log", "Log resident visitors at the gate with live Currently Inside tracking.", "Front Desk & Security"),
+    ("enable_parcel_desk", "Parcel & Delivery Desk", "Log packages dropped at the gate, notify residents, and confirm pickup.", "Front Desk & Security"),
+    ("enable_incident_log", "Incident & Conduct Log", "Record warnings, curfew breaches, and conduct notes linked to renewal eligibility.", "Front Desk & Security"),
+    # Finance Automation
+    ("enable_late_fees", "Automated Late-Fee Rules", "Apply configurable per-hostel grace periods and flat or percentage late fees.", "Finance Automation"),
+    ("enable_statement_reconcile", "MoMo / Bank CSV Reconcile", "Upload MoMo/Bank CSV statements and auto-match transfers to debtors.", "Finance Automation"),
+    ("enable_expense_invoices", "Expense Invoices & Vendors", "Attach invoice photos/PDFs to expenses and view per-vendor spend statements.", "Finance Automation"),
+    ("enable_landlord_payouts", "Landlord Payout Statements", "Calculate management commission % and generate monthly owner payout statements.", "Finance Automation"),
+    # Maintenance, Polls & Bookings
+    ("enable_maintenance_proof", "Maintenance Photo Proof & SLA", "Attach repair completion photos and track average resolution SLA per hostel.", "Engagement & Growth"),
+    ("enable_resident_polls", "Resident Pulse Polls", "Run quick 1-click satisfaction polls inside the Tenant Portal.", "Engagement & Growth"),
+    ("enable_bed_reservations", "Online Bed Reservations", "Let prospective students hold an open bed online for 48 hours with a hold fee.", "Engagement & Growth"),
 ]
 
 ALL_FEATURE_FIELDS = [f[0] for f in FEATURE_TOGGLES]

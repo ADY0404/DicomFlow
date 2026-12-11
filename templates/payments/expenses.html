@@ -20,7 +20,7 @@
       <i data-lucide="plus-circle" class="w-4 h-4 text-teal-700"></i>
       <h2 class="font-display font-bold text-slate-900 text-sm">Record Operating Expense / Vendor Payout</h2>
     </div>
-    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+    <form method="post" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
       {% csrf_token %}
       <div>
         <label class="hf-label">Hostel *</label>
@@ -70,6 +70,12 @@
         <label class="hf-label">Receipt / Reference No.</label>
         <input type="text" name="reference_no" placeholder="MoMo Ref / Invoice #" class="hf-input">
       </div>
+      {% if site_config.enable_expense_invoices %}
+        <div>
+          <label class="hf-label">Invoice / Receipt Photo</label>
+          <input type="file" name="receipt_file" accept="image/*,.pdf" class="hf-input py-1.5 text-xs">
+        </div>
+      {% endif %}
       <div>
         <button type="submit" class="hf-btn-primary w-full">
           <i data-lucide="plus" class="w-4 h-4"></i>

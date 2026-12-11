@@ -46,6 +46,11 @@
           <a href="{% url 'tenants:portal' %}" class="hf-btn-secondary h-10 px-5 text-sm">
             <span>Check Balance &amp; Receipts</span>
           </a>
+          {% if site_config.enable_bed_reservations %}
+            <a href="{% url 'tenants:reserve_bed' %}" class="hf-btn-secondary h-10 px-5 text-sm">
+              <span>Reserve a Bed (48h Hold)</span>
+            </a>
+          {% endif %}
         </div>
       </div>
     </div>

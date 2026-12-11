@@ -1,0 +1,80 @@
+{% extends "app_base.html" %}
+{% block title %}Parcel &amp; Delivery Desk | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Parcel &amp; Delivery Desk</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Log packages received at the front desk, notify residents, and confirm pickup ({{ waiting_count }} waiting)</p>
+    </div>
+    <form method="get">
+      <select name="status" onchange="this.form.submit()" class="hf-input w-44">
+        <option value="WAITING" {% if status_filter == 'WAITING' %}selected{% endif %}>Waiting for Pickup</option>
+        <option value="PICKED_UP" {% if status_filter == 'PICKED_UP' %}selected{% endif %}>Picked Up</option>
+        <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All Parcels</option>
+      </select>
+    </form>
+  </div>
+
+  <section class="hf-card p-5 space-y-3">
+    <h2 class="font-display font-semibold text-sm text-slate-900">Log Arrived Parcel</h2>
+    <form method="post" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      {% csrf_token %}
+      <div>
+        <label class="hf-label">Resident *</label>
+        <select name="tenancy" required class="hf-input">
+          <option value="">Select resident...</option>
+          {% for t in active_tenancies %}
+            <option value="{{ t.pk }}">{{ t.full_name }} ({{ t.room.hostel.name }} Rm {{ t.room.room_number }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="hf-label">Package Description *</label>
+        <input type="text" name="description" required placeholder="e.g., Jumia Box / Food / Envelope" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Courier</label>
+        <input type="text" name="courier_name" placeholder="e.g., DHL, Bolt, Dispatch" class="hf-input">
+      </div>
+      <div>
+        <label class="hf-label">Tracking / Ref</label>
+        <input type="text" name="tracking_ref" placeholder="Optional" class="hf-input">
+      </div>
+      <div>
+        <button type="submit" class="hf-btn-primary w-full">Log &amp; Notify</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="space-y-2.5">
+    {% for p in parcels %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-sm text-slate-900">{{ p.description }}</span>
+            <span class="hf-badge {% if p.status == 'PICKED_UP' %}bg-emerald-50 text-emerald-800 border-emerald-200{% else %}bg-amber-50 text-amber-800 border-amber-200{% endif %}">
+              {{ p.get_status_display }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-600">
+            For <strong>{{ p.tenancy.full_name }}</strong> ({{ p.hostel.name }} Rm {{ p.tenancy.room.room_number }})
+            {% if p.courier_name %} · {{ p.courier_name }}{% endif %}{% if p.tracking_ref %} · Ref: {{ p.tracking_ref }}{% endif %}
+          </p>
+          <p class="text-[11px] text-slate-500">
+            Received {{ p.received_at|date:"d M Y, H:i" }}{% if p.picked_up_at %} · Picked up {{ p.picked_up_at|date:"d M Y, H:i" }} by {{ p.picked_up_by_name }}{% endif %}
+          </p>
+        </div>
+        {% if p.status == 'WAITING' %}
+          <form method="post" action="{% url 'tenants:parcel_pickup' p.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="hf-btn-secondary h-9 text-xs">Confirm Pickup</button>
+          </form>
+        {% endif %}
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No parcels recorded yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

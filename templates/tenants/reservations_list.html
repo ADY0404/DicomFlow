@@ -1,0 +1,42 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Bed Reservations | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Online Bed Reservations</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Prospective student 48-hour bed holds with hold-deposit tracking</p>
+    </div>
+    <a href="{% url 'tenants:reserve_bed' %}" target="_blank" class="hf-btn-secondary">Open Public Reserve Page</a>
+  </div>
+
+  <div class="space-y-2.5">
+    {% for r in reservations %}
+      <article class="hf-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 tabular-nums">
+        <div class="space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-mono text-xs font-semibold text-teal-700">{{ r.reference }}</span>
+            <span class="font-semibold text-sm text-slate-900">{{ r.full_name }}</span>
+            <span class="hf-badge bg-slate-100 text-slate-800 border-slate-200">{{ r.get_status_display }}</span>
+          </div>
+          <p class="text-xs text-slate-600">{{ r.hostel.name }} · Rm {{ r.room.room_number }}{% if r.bed_label %} ({{ r.bed_label }}){% endif %} · {{ r.phone_e164 }} · Hold Fee: GH₵ {{ r.hold_fee|floatformat:2|intcomma }}</p>
+          <p class="text-[11px] text-slate-500">Expires {{ r.expires_at|date:"d M Y, H:i" }}</p>
+        </div>
+        <form method="post" class="flex items-center gap-2 shrink-0">
+          {% csrf_token %}
+          <input type="hidden" name="reservation_id" value="{{ r.pk }}">
+          <select name="status" class="hf-input h-9 w-40 text-xs">
+            <option value="PAID" {% if r.status == 'PAID' %}selected{% endif %}>Held (Paid)</option>
+            <option value="CONVERTED" {% if r.status == 'CONVERTED' %}selected{% endif %}>Converted</option>
+            <option value="EXPIRED" {% if r.status == 'EXPIRED' %}selected{% endif %}>Expired</option>
+          </select>
+          <button type="submit" class="hf-btn-secondary h-9 text-xs">Update</button>
+        </form>
+      </article>
+    {% empty %}
+      <div class="hf-card p-8 text-center text-sm text-slate-500">No online bed reservations yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -2,16 +2,22 @@ from django.contrib import admin
 
 from .models import (
     BackupSnapshot,
+    BedReservation,
+    IncidentLog,
     IssuedAsset,
     LeaseAgreement,
     MaintenanceRequest,
+    ParcelDelivery,
+    PollResponse,
     RecurringMaintenanceJob,
     RenewalDecision,
+    ResidentPoll,
     RoomInspection,
     RoomInventoryItem,
     RoomSwapRequest,
     SecretaryTask,
     Tenancy,
+    VisitorLog,
     WaitlistEntry,
 )
 
@@ -107,3 +113,43 @@ class RoomSwapRequestAdmin(admin.ModelAdmin):
 class BackupSnapshotAdmin(admin.ModelAdmin):
     list_display = ("created_at", "trigger", "created_by", "emailed_to")
     list_filter = ("trigger",)
+
+
+@admin.register(VisitorLog)
+class VisitorLogAdmin(admin.ModelAdmin):
+    list_display = ("visitor_name", "tenancy", "hostel", "checked_in_at", "checked_out_at")
+    list_filter = ("hostel",)
+    search_fields = ("visitor_name", "visitor_phone", "tenancy__full_name")
+
+
+@admin.register(ParcelDelivery)
+class ParcelDeliveryAdmin(admin.ModelAdmin):
+    list_display = ("description", "tenancy", "hostel", "courier_name", "status", "received_at")
+    list_filter = ("hostel", "status")
+    search_fields = ("description", "tracking_ref", "tenancy__full_name")
+
+
+@admin.register(IncidentLog)
+class IncidentLogAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "category", "severity", "blocks_renewal", "created_at")
+    list_filter = ("category", "severity", "blocks_renewal")
+    search_fields = ("tenancy__full_name", "summary")
+
+
+@admin.register(ResidentPoll)
+class ResidentPollAdmin(admin.ModelAdmin):
+    list_display = ("question", "hostel", "is_active", "created_at")
+    list_filter = ("is_active", "hostel")
+
+
+@admin.register(PollResponse)
+class PollResponseAdmin(admin.ModelAdmin):
+    list_display = ("poll", "tenancy", "rating", "created_at")
+    list_filter = ("rating",)
+
+
+@admin.register(BedReservation)
+class BedReservationAdmin(admin.ModelAdmin):
+    list_display = ("reference", "full_name", "room", "hold_fee", "status", "expires_at")
+    list_filter = ("status", "hostel")
+    search_fields = ("reference", "full_name", "phone_e164")

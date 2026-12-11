@@ -182,6 +182,7 @@ class Expense(models.Model):
         default=PaymentMethod.MOMO,
     )
     reference_no = models.CharField(max_length=80, blank=True, default="")
+    receipt_file = models.FileField(upload_to="expenses/invoices/", blank=True, null=True)
     expense_date = models.DateField(default=timezone.localdate, db_index=True)
     maintenance_request = models.ForeignKey(
         "tenants.MaintenanceRequest",
@@ -503,3 +504,22 @@ class PaymentPlanInstallment(models.Model):
 
     def __str__(self):
         return f"{self.tenancy.full_name} - {self.label} (Due {self.due_date})"
+
+
+class LateFeeCharge(models.Model):
+    """Audit record of an automated or manual late fee applied to an overdue tenancy."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey("tenants.Tenancy", on_delete=models.CASCADE, related_name="late_fees")
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    reason = models.CharField(max_length=200, blank=True, default="")
+    applied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="applied_late_fees"
+    )
+    applied_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-applied_at"]
+
+    def __str__(self):
+        return f"Late Fee GH₵ {self.amount:,.2f} - {self.tenancy.full_name}"

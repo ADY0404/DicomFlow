@@ -1,0 +1,53 @@
+{% extends "app_base.html" %}
+{% load humanize %}
+{% block title %}Vendors &amp; Invoices | {{ site_config.site_name|default:"HostelFlow" }}{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="font-display text-2xl font-bold text-slate-900">Vendor Statements &amp; Invoices</h1>
+      <p class="text-xs text-slate-500 mt-0.5">Total operating spend per vendor and uploaded expense receipt attachments</p>
+    </div>
+    <a href="{% url 'payments:expenses' %}" class="hf-btn-secondary">Record Expense</a>
+  </div>
+
+  <section class="hf-card overflow-hidden">
+    <div class="hf-section-header">
+      <h2 class="font-display font-semibold text-sm text-slate-900">Spend by Vendor / Payee</h2>
+    </div>
+    <div class="divide-y divide-slate-100 tabular-nums">
+      {% for v in vendors %}
+        <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <span class="font-semibold text-sm text-slate-900">{{ v.vendor_name }}</span>
+            {% if v.vendor_phone %}<span class="text-slate-500 ml-1.5">{{ v.vendor_phone }}</span>{% endif %}
+            <span class="text-slate-500 ml-1.5">· {{ v.tx_count }} payout{{ v.tx_count|pluralize }}</span>
+          </div>
+          <span class="font-display font-bold text-sm text-red-700">GH₵ {{ v.total_spend|floatformat:2|intcomma }}</span>
+        </div>
+      {% empty %}
+        <div class="p-8 text-center text-sm text-slate-500">Add vendor names on Expenses to build vendor statements.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if invoiced_expenses %}
+    <section class="hf-card overflow-hidden">
+      <div class="hf-section-header">
+        <h2 class="font-display font-semibold text-sm text-slate-900">Uploaded Expense Invoices</h2>
+      </div>
+      <div class="divide-y divide-slate-100 tabular-nums text-xs">
+        {% for e in invoiced_expenses %}
+          <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-semibold text-slate-900">{{ e.description }}</span>
+              <span class="text-slate-500"> · {{ e.hostel.name }} · {{ e.expense_date|date:"d M Y" }} · GH₵ {{ e.amount|floatformat:2|intcomma }}</span>
+            </div>
+            <a href="{{ e.receipt_file.url }}" target="_blank" rel="noopener" class="text-teal-700 font-semibold hover:underline">View Invoice</a>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

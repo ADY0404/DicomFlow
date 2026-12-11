@@ -288,6 +288,7 @@ class MaintenanceRequest(models.Model):
     resolution_notes = models.TextField(blank=True, default="")
     tenant_confirmed_at = models.DateTimeField(null=True, blank=True)
     tenant_feedback = models.CharField(max_length=255, blank=True, default="")
+    resolved_photo = models.ImageField(upload_to="maintenance/after/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
 
@@ -683,3 +684,157 @@ class BackupSnapshot(models.Model):
 
     def __str__(self):
         return f"Backup {self.created_at:%Y-%m-%d %H:%M} ({self.trigger})"
+
+
+class VisitorLog(models.Model):
+    """Gate security check-in / check-out log for resident visitors."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostel = models.ForeignKey("hostels.Hostel", on_delete=models.CASCADE, related_name="visitor_logs")
+    tenancy = models.ForeignKey(Tenancy, on_delete=models.CASCADE, related_name="visitor_logs")
+    visitor_name = models.CharField(max_length=140)
+    visitor_phone = models.CharField(max_length=30, blank=True, default="")
+    id_number = models.CharField(max_length=60, blank=True, default="")
+    purpose = models.CharField(max_length=180, blank=True, default="")
+    checked_in_at = models.DateTimeField(default=timezone.now, db_index=True)
+    checked_out_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    logged_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="logged_visitors"
+    )
+
+    class Meta:
+        ordering = ["checked_out_at", "-checked_in_at"]
+
+    @property
+    def is_inside(self) -> bool:
+        return self.checked_out_at is None
+
+    def __str__(self):
+        return f"{self.visitor_name} visiting {self.tenancy.full_name}"
+
+
+class ParcelDelivery(models.Model):
+    """Front-desk package & courier delivery log with pickup confirmation."""
+
+    class Status(models.TextChoices):
+        WAITING = "WAITING", "Waiting for Pickup"
+        PICKED_UP = "PICKED_UP", "Picked Up"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostel = models.ForeignKey("hostels.Hostel", on_delete=models.CASCADE, related_name="parcels")
+    tenancy = models.ForeignKey(Tenancy, on_delete=models.CASCADE, related_name="parcels")
+    courier_name = models.CharField(max_length=120, blank=True, default="")
+    tracking_ref = models.CharField(max_length=80, blank=True, default="")
+    description = models.CharField(max_length=200)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.WAITING, db_index=True)
+    received_at = models.DateTimeField(default=timezone.now)
+    received_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="received_parcels"
+    )
+    picked_up_at = models.DateTimeField(null=True, blank=True)
+    picked_up_by_name = models.CharField(max_length=140, blank=True, default="")
+
+    class Meta:
+        ordering = ["status", "-received_at"]
+
+    def __str__(self):
+        return f"Parcel for {self.tenancy.full_name}: {self.description}"
+
+
+class IncidentLog(models.Model):
+    """Disciplinary, curfew, noise, or property-conduct incident log per resident."""
+
+    class Category(models.TextChoices):
+        CURFEW = "CURFEW", "Curfew Breach"
+        NOISE = "NOISE", "Noise Complaint"
+        DAMAGE = "DAMAGE", "Property Damage"
+        CONDUCT = "CONDUCT", "Conduct / Rules"
+        OTHER = "OTHER", "Other"
+
+    class Severity(models.TextChoices):
+        LOW = "LOW", "Low (Note)"
+        MEDIUM = "MEDIUM", "Medium (Warning)"
+        HIGH = "HIGH", "High (Final Warning)"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenancy = models.ForeignKey(Tenancy, on_delete=models.CASCADE, related_name="incidents")
+    category = models.CharField(max_length=16, choices=Category.choices, default=Category.CONDUCT)
+    severity = models.CharField(max_length=12, choices=Severity.choices, default=Severity.LOW)
+    summary = models.TextField()
+    action_taken = models.CharField(max_length=240, blank=True, default="")
+    blocks_renewal = models.BooleanField(default=False)
+    reported_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="reported_incidents"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_category_display()} ({self.severity}) - {self.tenancy.full_name}"
+
+
+class ResidentPoll(models.Model):
+    """Quick 1-click pulse satisfaction poll shown inside the Tenant Portal."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostel = models.ForeignKey("hostels.Hostel", null=True, blank=True, on_delete=models.CASCADE, related_name="polls")
+    question = models.CharField(max_length=220)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.question
+
+
+class PollResponse(models.Model):
+    """1-to-5 star satisfaction rating submitted by a resident for a ResidentPoll."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    poll = models.ForeignKey(ResidentPoll, on_delete=models.CASCADE, related_name="responses")
+    tenancy = models.ForeignKey(Tenancy, on_delete=models.CASCADE, related_name="poll_responses")
+    rating = models.PositiveSmallIntegerField(default=5)
+    comment = models.CharField(max_length=240, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["poll", "tenancy"], name="uq_poll_response_tenancy"),
+        ]
+
+    def __str__(self):
+        return f"{self.tenancy.full_name}: {self.rating}/5"
+
+
+class BedReservation(models.Model):
+    """Online prospective-student bed hold reservation with expiry & hold fee."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending Hold Fee"
+        PAID = "PAID", "Held (Deposit Paid)"
+        CONVERTED = "CONVERTED", "Converted to Tenancy"
+        EXPIRED = "EXPIRED", "Expired / Released"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostel = models.ForeignKey("hostels.Hostel", on_delete=models.CASCADE, related_name="bed_reservations")
+    room = models.ForeignKey("hostels.Room", on_delete=models.CASCADE, related_name="bed_reservations")
+    bed_label = models.CharField(max_length=16, blank=True, default="")
+    full_name = models.CharField(max_length=150)
+    phone_e164 = models.CharField(max_length=20)
+    email = models.EmailField(blank=True, default="")
+    hold_fee = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("100.00"))
+    reference = models.CharField(max_length=64, unique=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Hold {self.reference}: {self.full_name} ({self.room})"

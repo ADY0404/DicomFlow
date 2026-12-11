@@ -29,6 +29,16 @@ class Hostel(models.Model):
         default=0,
         help_text="Default refundable security deposit (GH₵) billed to new tenants.",
     )
+    late_fee_grace_days = models.PositiveSmallIntegerField(default=14)
+    late_fee_type = models.CharField(
+        max_length=12,
+        choices=[("NONE", "Disabled"), ("FLAT", "Flat Amount"), ("PERCENT", "Percentage")],
+        default="NONE",
+    )
+    late_fee_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    landlord_name = models.CharField(max_length=140, blank=True, default="")
+    landlord_email = models.EmailField(blank=True, default="")
+    management_commission_pct = models.DecimalField(max_digits=5, decimal_places=2, default=10)
     registration_token = models.CharField(
         max_length=32,
         unique=True,
@@ -247,6 +257,56 @@ class SiteConfiguration(models.Model):
         default=True,
         verbose_name="Multi-Branch Portfolio Comparison",
         help_text="Compare occupancy, collection speed, maintenance cost per bed, and net yield across branches.",
+    )
+    enable_visitor_log = models.BooleanField(
+        default=True,
+        verbose_name="Gate Visitor Check-In / Check-Out Log",
+        help_text="Log resident visitors at the gate with live Currently Inside tracking.",
+    )
+    enable_parcel_desk = models.BooleanField(
+        default=True,
+        verbose_name="Parcel & Delivery Desk",
+        help_text="Log packages received at the gate, notify residents, and confirm pickup.",
+    )
+    enable_incident_log = models.BooleanField(
+        default=True,
+        verbose_name="Incident & Rule-Violation Log",
+        help_text="Track curfew breaches, warnings, and conduct incidents linked to renewal eligibility.",
+    )
+    enable_late_fees = models.BooleanField(
+        default=True,
+        verbose_name="Automated Late-Fee Rules & Grace Periods",
+        help_text="Configure per-hostel grace periods and apply flat or percentage late fees with audit trail.",
+    )
+    enable_statement_reconcile = models.BooleanField(
+        default=True,
+        verbose_name="MoMo / Bank CSV Auto-Reconciliation",
+        help_text="Upload raw MoMo or bank CSV statements and auto-match incoming transfers to debtors.",
+    )
+    enable_expense_invoices = models.BooleanField(
+        default=True,
+        verbose_name="Expense Invoice Uploads & Vendor Statements",
+        help_text="Attach receipt photos/PDFs to expenses and view vendor spend summaries.",
+    )
+    enable_maintenance_proof = models.BooleanField(
+        default=True,
+        verbose_name="Maintenance Before/After Photo Proof & SLA",
+        help_text="Attach repair completion photos and track average ticket resolution SLA per hostel.",
+    )
+    enable_resident_polls = models.BooleanField(
+        default=True,
+        verbose_name="Resident Pulse Polls & Satisfaction Ratings",
+        help_text="Run quick in-portal satisfaction polls and track hostel health scores.",
+    )
+    enable_bed_reservations = models.BooleanField(
+        default=True,
+        verbose_name="Online Bed Reservation with Hold Deposit",
+        help_text="Allow prospective students to hold an open bed online for 48 hours with a hold deposit.",
+    )
+    enable_landlord_payouts = models.BooleanField(
+        default=True,
+        verbose_name="Landlord / Property-Owner Payout Statements",
+        help_text="Auto-calculate management commission and generate monthly landlord payout statements.",
     )
     updated_at = models.DateTimeField(auto_now=True)
 

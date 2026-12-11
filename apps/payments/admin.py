@@ -6,6 +6,7 @@ from .models import (
     DepositTransaction,
     Expense,
     FinanceAuditLog,
+    LateFeeCharge,
     OnlinePaymentAttempt,
     Payment,
     PaymentPlanInstallment,
@@ -86,3 +87,9 @@ class PaymentPlanInstallmentAdmin(admin.ModelAdmin):
     list_display = ("tenancy", "label", "amount_due", "due_date", "status")
     list_filter = ("status", "due_date")
     search_fields = ("tenancy__full_name", "label")
+
+
+@admin.register(LateFeeCharge)
+class LateFeeChargeAdmin(admin.ModelAdmin):
+    list_display = ("tenancy", "amount", "reason", "applied_by", "applied_at")
+    search_fields = ("tenancy__full_name", "reason")

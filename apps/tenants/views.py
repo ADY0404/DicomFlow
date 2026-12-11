@@ -939,7 +939,7 @@ def tenant_portal_view(request):
 
     from apps.hostels.models import SiteConfiguration
     from apps.tenants.checkin import build_checkin_verify_url
-    from apps.tenants.models import RoomSwapRequest
+    from apps.tenants.models import ResidentPoll, RoomSwapRequest
 
     cfg = SiteConfiguration.get_solo()
     checkin_verify_url = (
@@ -959,6 +959,12 @@ def tenant_portal_view(request):
         swap_requests = list(
             RoomSwapRequest.objects.filter(tenancy=tenancy).select_related("target_room")[:5]
         )
+    active_polls = []
+    if tenancy and cfg.enable_resident_polls:
+        active_polls = list(
+            ResidentPoll.objects.filter(is_active=True)
+            .filter(Q(hostel__isnull=True) | Q(hostel=tenancy.room.hostel))[:5]
+        )
 
     return render(
         request,
@@ -968,6 +974,7 @@ def tenant_portal_view(request):
             "checkin_verify_url": checkin_verify_url,
             "swap_rooms": swap_rooms,
             "swap_requests": swap_requests,
+            "active_polls": active_polls,
             "payments": payments,
             "deposit_transactions": deposit_transactions,
             "billed_inspections": billed_inspections,
@@ -985,7 +992,7 @@ def tenant_portal_view(request):
                     or renewal_decision is not None
                 )
             ),
-            "active_tab": active_tab if active_tab in ("payments", "pay", "checkin", "swap", "renewal", "issue") else "payments",
+            "active_tab": active_tab if active_tab in ("payments", "pay", "checkin", "swap", "polls", "renewal", "issue") else "payments",
             "room_grid_groups": room_grid_groups,
             "announcements": announcements[:5],
             "paystack_enabled": bool(settings.PAYSTACK_SECRET_KEY),
@@ -1191,6 +1198,8 @@ def maintenance_update_view(request, pk):
             ticket.priority = new_priority
         ticket.assigned_technician = technician
         ticket.technician_phone = tech_phone
+        if request.FILES.get("resolved_photo"):
+            ticket.resolved_photo = request.FILES["resolved_photo"]
         ticket.repair_cost = repair_cost
         ticket.resolution_notes = notes
         ticket.resolved_at = timezone.now() if new_status == MaintenanceRequest.Status.RESOLVED else None
