@@ -147,7 +147,7 @@
       {% if open_tickets_count > 0 and request.user.can_manage_tenants %}
         <a href="{% url 'tenants:maintenance_list' %}?status=OPEN" class="inline-flex items-center gap-1.5 font-semibold text-slate-800 hover:underline">
           <span class="h-1.5 w-1.5 rounded-[2px] bg-slate-600"></span>
-          <span>{{ open_tickets_count }} Open Ticket{{ open_tickets_count|pluralize }}</span>
+          <span>{{ open_tickets_count }} Open Maintenance Ticket{{ open_tickets_count|pluralize }}</span>
         </a>
       {% endif %}
     </section>
